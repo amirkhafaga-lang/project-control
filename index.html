@@ -53,7 +53,7 @@ td input[type=number]{direction:ltr;text-align:right}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:12px;margin-bottom:14px}
 .pcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;border-top:4px solid var(--navy)}
 .pcard .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:15px}.pcard .ph span{font-weight:400}
-.tag{font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;font-weight:600}.tag.g{background:#E6F4EC;color:var(--ok)}.tag.r{background:#FDECEA;color:var(--bad)}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;font-weight:600}.tag.g{background:#E6F4EC;color:var(--ok)}.tag.r{background:#FDECEA;color:var(--bad)}.tag.b{background:#E8EEF8;color:#1F3864}
 .mt{display:grid;grid-template-columns:92px 1fr 54px;align-items:center;gap:8px;margin:6px 0;font-size:12px}.mt .bar{min-width:0}.mt b{direction:ltr;text-align:left}.mt em{grid-column:2/4;font-style:normal;font-size:11px;color:var(--muted);margin-top:-4px}
 .pcard .pfg{margin-top:8px}.pal{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;font-size:12px}.pal ul{margin:4px 0 0;padding-inline-start:18px}
 .pnote{margin-top:6px;font-size:11px;color:var(--warn);background:#FFF8E5;border-radius:6px;padding:4px 8px}
@@ -623,7 +623,8 @@ const PDFJS_VER='6.5.438', TESS_VER='7.0.0';
 async function loadPdfjs(){ if(window.__pdfjs) return window.__pdfjs; const m=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@'+PDFJS_VER+'/build/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@'+PDFJS_VER+'/build/pdf.worker.min.mjs'; return window.__pdfjs=m; }
 function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('مقدرتش أحمّل '+src)); document.head.appendChild(s); }); }
 async function loadTesseract(){ if(!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@'+TESS_VER+'/dist/tesseract.min.js'); return window.Tesseract; }
-const fixArabic = s => String(s).replace(/اإل/g,'الإ').replace(/األ/g,'الأ').replace(/اآل/g,'الآ').replace(/[\u200e\u200f\u202a-\u202e]/g,'');
+/* ملفات زي Oracle Reports بتطلع الحروف العربي بأشكال العرض (ﺍﻟﺒﻨﺪ) والأرقام هندي (١٢٫٥٠ و ١٣،٠٠٠): بنرجعهم لحروف وأرقام عادية */
+const fixArabic = s => String(s).normalize('NFKC').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6F0)).replace(/(\d)[٫](\d)/g,'$1.$2').replace(/(\d)[،٬](\d)/g,'$1,$2').replace(/اإل/g,'الإ').replace(/األ/g,'الأ').replace(/اآل/g,'الآ').replace(/[\u200e\u200f\u202a-\u202e]/g,'');
 /* يحوّل صفحات PDF لسطور نص: يجمع الكلمات حسب السطر، ويحط Tab بين الأعمدة البعيدة */
 async function pdfTextLines(pdfjs, buf, onProgress){
   const doc=await pdfjs.getDocument({data:new Uint8Array(buf)}).promise; const out=[]; let chars=0;
@@ -652,7 +653,7 @@ async function ocrLines(file, onProgress){
   return out.map(l=>l.trim()).filter(Boolean);
 }
 /* تحديد نوع المستند من كلماته */
-function guessDocType(text){ const t=String(text);
+function guessDocType(text){ const t=fixArabic(text);
   if(/مستخلص/.test(t)&&!/مقاول\s*(?:ال)?باطن|من\s*الباطن/.test(t)&&/(الشركة\s*الوطنية|المالك|الاستشار|الإستشار|مستخلص\s*جار|المستخلص\s*الجار)/.test(t)) return 'ownerCerts';
   if(/مستخلص/.test(t)) return 'certs'; if(/أمر\s*عمل|امر\s*عمل|work\s*order/i.test(t)) return 'workOrders';
   if(/عقد/.test(t)&&/(الطرف\s*الأول|الطرف\s*الثاني|مقاول\s*الباطن|من\s*الباطن)/.test(t)) return 'subs';
@@ -685,8 +686,24 @@ const HDR = {'اسم المقاول':/(?:اسم\s*)?المقاول(?:\s*البا
   'تاريخ الأمر':/تاريخ\s*(?:الأمر)?\s*[:：]\s*(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4})/,'التاريخ':/التاريخ\s*[:：]\s*(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4})/,'قيمة العقد':/قيمة\s*العقد\s*[:：]\s*([\d,.]+)/};
 const normNum = v => { const s=String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g,'').replace('٫','.'); return s!==''&&!isNaN(+s)?+s:v; };
 const normDate = v => { const m=String(v||'').match(/(\d{1,4})[\/\-.](\d{1,2})[\/\-.](\d{1,4})/); if(!m) return v; let [_,a,b,c]=m; if(a.length===4) return a+'-'+b.padStart(2,'0')+'-'+c.padStart(2,'0'); if(c.length===4) return c+'-'+b.padStart(2,'0')+'-'+a.padStart(2,'0'); return v; };
+/* مستخلص بعناوين على سطرين: (إجمالي العقد | المنفذ السابق | المنفذ الحالي | الإجمالي) وتحتها (الكمية | القيمة)، زي مستخلصات الأمانات من Oracle */
+function groupedCertRead(lines){
+  const N=x=>{ const v=String(x).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(v)?Number(v):null; };
+  let hi=-1; for(let i=0;i<lines.length-1;i++){ const a=normAr(lines[i]), b=normAr(lines[i+1]); if(/السابق/.test(a)&&/الحالي/.test(a)&&/اجمالي|الاجمالي/.test(a)&&(b.match(/الكميه|الكمية/g)||[]).length>=3&&(b.match(/القيمه|القيمة/g)||[]).length>=3){ hi=i+1; break; } }
+  if(hi<0) return null; const rows=[]; let bad=0;
+  for(let i=hi+1;i<lines.length;i++){ const c=lines[i].split('\t').map(x=>x.trim()).filter(x=>x!==''); if(c.length<10||!/^[A-Za-z0-9][\w.\-]*$/.test(c[0])||/^of$/i.test(c[0])) continue;
+    let k=c.length; const nums=[]; while(k>1&&N(c[k-1])!==null){ nums.unshift(N(c[k-1])); k--; } if(nums.length<8) continue;
+    const v=nums.length>=9?nums.slice(-9):[nums[0],null].concat(nums.slice(1));
+    const [cq,dur,rate,pq,pv,q,qv,tq,tv]=v; const ok=Math.abs(pq+q-tq)<0.01&&Math.abs(tq*rate-tv)<Math.max(1,tv*0.0005);
+    if(!ok){ bad++; continue; }
+    rows.push({'رقم البند':c[0],'الوصف':c.slice(1,k).join(' '),'الكمية التعاقدية':cq,'سعر الوحدة':rate,'الكمية السابقة':pq,'الكمية الحالية':q,'إجمالي الكمية':tq,'قيمة الحالي':+qv.toFixed(2),'إجمالي القيمة':+tv.toFixed(2)}); }
+  // الملخص: قيمة الأعمال (الفترة / الإجمالي) والحسميات والضريبة والصافي
+  const sum={}; const pick=(re,key,two)=>{ for(const l of lines){ if(!re.test(normAr(l))) continue; const ns=l.split('\t').map(N).filter(x=>x!==null); if(ns.length){ sum[key]=ns[0]; if(two&&ns.length>1) sum[key+'_tot']=ns[1]; } return; } };
+  pick(/اجمالي قيمه الاعمال|اجمالي قيمة الاعمال/,'works',true); pick(/اجمالي الحسومات|اجمالي الحسميات/,'ded',true); pick(/ضريبه القيمه المضافه|ضريبة القيمة المضافة/,'vat'); pick(/صافي المستخلص/,'net'); pick(/حسم ما تم صرفه/,'paid',true);
+  pick(/غرامه تقصير|غرامة تقصير/,'pen1',true); pick(/غرامه تاخير|غرامة تأخير|غرامة تاخير/,'pen2',true); pick(/غرامات اخري|غرامات أخرى/,'pen3',true); pick(/حسم قيمه تكلفه الخدمه|تكلفة الخدمة/,'svc',true);
+  return {rows, bad, sum}; }
 /* القارئ بالقواعد: نص منسوخ من الـ PDF (أو ملف نصي) -> صفوف بأعمدة الجدول المطلوب */
-function ruleRead(text, type){
+function ruleRead(text, type){ text=fixArabic(text);
   const cols=SCHEMA[type].cols; const lines=String(text).split(/\r?\n/).map(l=>l.trim()).filter(Boolean); const head={};
   const LBL={'اسم المقاول':/(?:اسم\s*)?المقاول(?:\s*الباطن)?/,'رقم العقد':/رقم\s*العقد/,'رقم المستخلص':/رقم\s*المستخلص|المستخلص\s*رقم|مستخلص\s*رقم/,'رقم أمر العمل':/(?:رقم\s*)?أمر\s*العمل(?:\s*رقم)?|امر\s*عمل\s*رقم/,'من تاريخ':/من\s*تاريخ/,'إلى تاريخ':/(?:إلى|الى|حتى)\s*تاريخ/,'تاريخ الأمر':/تاريخ\s*الأمر/,'التاريخ':/(?:^|\s)التاريخ/,'قيمة العقد':/قيمة\s*العقد/};
   const isDate=k=>/تاريخ/.test(k), isNumK=k=>k==='قيمة العقد';
@@ -697,6 +714,10 @@ function ruleRead(text, type){
     if(k==='رقم العقد'||k==='رقم المستخلص'||k==='رقم أمر العمل'){ const m=rest.match(/[A-Za-z0-9٠-٩][\w\-\/.٠-٩]*/); if(m) head[k]=m[0]; return; }
     head[k]=rest; })));
   lines.forEach(l=>Object.entries(HDR).forEach(([k,re])=>{ if(head[k]===undefined){ const m=l.match(re); if(m) head[k]=m[1].trim(); } }));
+  if(type==='ownerCerts'){ const g=groupedCertRead(lines); if(g&&g.rows.length){ const rows=g.rows.filter(r=>r['إجمالي الكمية']||r['الكمية الحالية']).map(r=>{ const o={}; cols.forEach(col=>o[col]=r[col]!==undefined?r[col]:(head[col]!==undefined?head[col]:'')); ['من تاريخ','إلى تاريخ'].forEach(k=>o[k]=normDate(o[k])); return o; });
+    if(rows.length){ rows[0]._sum=g.sum; const tv=rows.reduce((t,r)=>t+num(r['إجمالي القيمة']),0), cv=rows.reduce((t,r)=>t+num(r['قيمة الحالي']),0);
+      const chk=x=>x==null?'':(Math.abs(x)<1?' (مطابق)':' (الفرق '+fmt(x,2)+')');
+      return {rows, head, found:['رقم البند','الكمية السابقة','الكمية الحالية','إجمالي الكمية','سعر الوحدة'], grouped:true, note:'قريت '+g.rows.length+' بند من جدول المستخلص ('+rows.length+' فيهم كميات منفذة)'+(g.bad?'، و'+g.bad+' سطر أرقامه مش متسقة اتساب':'')+'. الحالي '+fmt(cv,2)+(g.sum.works!=null?chk(cv-g.sum.works):'')+' والإجمالي '+fmt(tv,2)+(g.sum.works_tot!=null?chk(tv-g.sum.works_tot):'')+'.'}; } } }
   const split=l=>l.includes('\t')?l.split('\t'):l.includes('|')?l.split('|'):l.split(/\s{2,}/); const low=s=>normAr(s);
   let hi=-1, map=null;
   for(let i=0;i<lines.length&&hi<0;i++){ const cells=split(lines[i]).map(low); const m={}; let hits=0;
@@ -714,7 +735,7 @@ function ruleRead(text, type){
 }
 /* مستخلص المالك: لما أرقام البنود متتقراش (ملف ممسوح)، البرنامج يطابق كل سطر بجدول كميات المشروع
    بالكمية التعاقدية + سعر الوحدة + كلمات الوصف، ويتأكد إن الكمية × السعر = القيمة */
-function boqMatchRead(text, code){
+function boqMatchRead(text, code){ text=fixArabic(text);
   const B=st.db.boq.filter(b=>str(b['كود المشروع'])===code); const head={};
   if(!B.length) return {rows:[],head,note:'المشروع مالوش جدول كميات أطابق عليه.'};
   const T=String(text); const lines=T.split(/\r?\n/);
@@ -777,7 +798,13 @@ function checkRows(type, rows, code){
   if(type==='subs') ask.push('محتاج أسعار البنود من العقد كمان؟ لو آه، اقرا نفس الملف تاني واختار «أسعار مقاول».');
   return {issues, ask};
 }
-function ownerMerge(res, text, code){ const bm=boqMatchRead(text, code); const good=res.rows.filter(x=>str(x['رقم البند'])&&(num(x['الكمية الحالية'])||num(x['إجمالي الكمية']))).length;
+function ownerMerge(res, text, code){ if(res.grouped){ // بنود الكادر بالساعات (PM.B ...) لو جدول كميات المشروع فيه بند «كادر» واحد بالشهر: تتجمع فيه
+    const B=boqOf(code); const kb=B.find(b=>str(b['رقم البند'])==='كادر'); const inB=it=>B.some(b=>str(b['رقم البند'])===it);
+    res.rows.forEach(r=>{ const bb=B.find(b=>str(b['رقم البند'])===str(r['رقم البند'])); if(bb&&!str(r['الوحدة'])) r['الوحدة']=str(bb['الوحدة']); });
+    if(kb){ const kr=num(kb['سعر الوحدة'])||1; const st0=res.rows.filter(r=>!inB(str(r['رقم البند']))&&!/^\d+$/.test(str(r['رقم البند']))); if(st0.length){ const sP=st0.reduce((t,r)=>t+num(r['إجمالي القيمة'])-num(r['قيمة الحالي']),0), sC=st0.reduce((t,r)=>t+num(r['قيمة الحالي']),0); const r0=Object.assign({},st0[0]);
+      Object.assign(r0,{'رقم البند':'كادر','الوصف':'الكادر: '+st0.length+' بند ساعات ('+st0.map(r=>str(r['رقم البند'])).join('، ').slice(0,120)+') = '+fmt(sC,2)+' ريال في الفترة','الوحدة':str(kb['الوحدة']),'الكمية التعاقدية':num(kb['الكمية التعاقدية']),'سعر الوحدة':kr,'الكمية السابقة':+(sP/kr).toFixed(6),'الكمية الحالية':+(sC/kr).toFixed(6),'إجمالي الكمية':+((sP+sC)/kr).toFixed(6),'قيمة الحالي':+sC.toFixed(2),'إجمالي القيمة':+(sP+sC).toFixed(2)});
+      const keep=res.rows.filter(r=>!st0.includes(r)); keep.push(r0); if(res.rows[0]&&res.rows[0]._sum) r0._sum=keep[0]._sum=res.rows[0]._sum; res.rows=keep; res.note+=' بنود الكادر بالساعات ('+st0.length+') اتجمعت في بند «كادر» بالشهر ('+fmt(kr,2)+' للشهر).'; } }
+    return res; } const bm=boqMatchRead(text, code); const good=res.rows.filter(x=>str(x['رقم البند'])&&(num(x['الكمية الحالية'])||num(x['إجمالي الكمية']))).length;
   if(bm.rows.length>good){ bm.rows.forEach(x=>Object.entries(res.head||{}).forEach(([k,v])=>{ if(k in x&&(x[k]===''||x[k]===undefined)) x[k]=DATE_COLS.has(k)?normDate(v):v; })); res.rows=bm.rows; res.note=bm.note; } else if(bm.rows.length) res.note=(res.note?res.note+' ':'')+bm.note; return res; }
 function openDocImport(code, presetType){
   if(!code){ alert('اختار مشروع الأول.'); return; }
@@ -832,8 +859,11 @@ function openDocImport(code, presetType){
       q('diOk').onclick=()=>{ const add=S.rows.map(r=>{ const o={}; SCHEMA[S.type].cols.forEach(c=>o[c]=r[c]===undefined?'':r[c]); o['كود المشروع']=code; if(SCHEMA[S.type].cols.includes('أدخلها')) o['أدخلها']=st.user||'استيراد'; if(SCHEMA[S.type].cols.includes('ملاحظات')&&!o['ملاحظات']) o['ملاحظات']='من '+S.src; return o; });
         if(S.type==='subs'&&S.extraRates&&q('diRates')&&q('diRates').checked){ const c0=add[0]||{}; const rr=S.extraRates.map(x=>{ const o={}; SCHEMA.subRates.cols.forEach(c=>o[c]=x[c]===undefined?'':x[c]); o['كود المشروع']=code; o['اسم المقاول']=o['اسم المقاول']||c0['اسم المقاول']||''; o['رقم العقد']=o['رقم العقد']||c0['رقم العقد']||''; if(!o['ملاحظات']) o['ملاحظات']='من '+S.src; return o; }); st.db.subRates.push(...rr); }
         if(S.type==='ownerCerts'){ const g={}; add.forEach(o=>{ const k=str(o['رقم المستخلص']); (g[k]=g[k]||[]).push(o); o['ملف المستخلص (PDF)']=o['ملف المستخلص (PDF)']||(S.file&&S.file.name)||String(S.src).replace(/ \(.*$/,''); });
-          Object.entries(g).forEach(([no,rs])=>{ if(st.db.ownerCertSum.some(x=>str(x['كود المشروع'])===code&&str(x['رقم المستخلص'])===no)) return; const v=+rs.reduce((a,o)=>a+num(o['قيمة الحالي']),0).toFixed(2);
-            st.db.ownerCertSum.push({'كود المشروع':code,'رقم المستخلص':no,'من تاريخ':rs[0]['من تاريخ']||'','إلى تاريخ':rs[0]['إلى تاريخ']||'','قيمة الأعمال قبل الضريبة':v,'الضريبة':+(v*0.15).toFixed(2),'الإجمالي شامل الضريبة':+(v*1.15).toFixed(2),'الاستقطاعات (ضمان)':'','غرامات وخصومات':'','صافي المستحق':'','الحالة':'مسودة','ملف المستخلص (PDF)':rs[0]['ملف المستخلص (PDF)'],'ملاحظات':'اتضاف مع قراءة المستخلص: كمّل الاستقطاعات وصافي المستحق'}); }); }
+          Object.entries(g).forEach(([no,rs])=>{ const ex=st.db.ownerCertSum.find(x=>str(x['كود المشروع'])===code&&str(x['رقم المستخلص'])===no); if(ex&&num(ex['قيمة الأعمال قبل الضريبة'])) return;
+            const carry=ex?{'تاريخ التقديم':ex['تاريخ التقديم']||'','أوامر العمل المرتبطة':ex['أوامر العمل المرتبطة']||''}:{}; if(ex) st.db.ownerCertSum.splice(st.db.ownerCertSum.indexOf(ex),1); const pushSum=o=>st.db.ownerCertSum.push(Object.assign(o,Object.fromEntries(Object.entries(carry).filter(([k,v])=>v&&!o[k])))); const v=+rs.reduce((a,o)=>a+num(o['قيمة الحالي']),0).toFixed(2); const sm=(S.rows.find(r=>r._sum&&str(r['رقم المستخلص'])===no)||{})._sum;
+            if(sm&&sm.works!=null){ const ded=num(sm.ded); pushSum({'كود المشروع':code,'رقم المستخلص':no,'من تاريخ':rs[0]['من تاريخ']||'','إلى تاريخ':rs[0]['إلى تاريخ']||'','تاريخ التقديم':'','قيمة الأعمال قبل الضريبة':sm.works,'الضريبة':sm.vat!=null?sm.vat:'','الإجمالي شامل الضريبة':sm.vat!=null?+(sm.works+sm.vat).toFixed(2):'','الاستقطاعات (ضمان)':'','غرامات وخصومات':ded||'','صافي المستحق':sm.net!=null?sm.net:'','الحالة':'مقروء من المستند: راجعه','ملف المستخلص (PDF)':rs[0]['ملف المستخلص (PDF)'],
+              'ملاحظات':'من المستند: الإجمالي التراكمي للأعمال '+fmt(num(sm.works_tot),2)+(ded?' · خصومات الفترة '+fmt(ded,2)+' (تقصير '+fmt(num(sm.pen1),2)+'، تأخير '+fmt(num(sm.pen2),2)+'، غرامات أخرى '+fmt(num(sm.pen3),2)+'، تكلفة خدمة '+fmt(num(sm.svc),2)+')':'')+(sm.paid_tot?' · المصروف قبل كده '+fmt(sm.paid_tot,2):'')}); return; }
+            pushSum({'كود المشروع':code,'رقم المستخلص':no,'من تاريخ':rs[0]['من تاريخ']||'','إلى تاريخ':rs[0]['إلى تاريخ']||'','قيمة الأعمال قبل الضريبة':v,'الضريبة':+(v*0.15).toFixed(2),'الإجمالي شامل الضريبة':+(v*1.15).toFixed(2),'الاستقطاعات (ضمان)':'','غرامات وخصومات':'','صافي المستحق':'','الحالة':'مسودة','ملف المستخلص (PDF)':rs[0]['ملف المستخلص (PDF)'],'ملاحظات':'اتضاف مع قراءة المستخلص: كمّل الاستقطاعات وصافي المستحق'}); }); }
         st.db[S.type].push(...add); logAct('استيراد مستند',SCHEMA[S.type].sheet,code+': '+add.length+' سطر من '+S.src); setDirty(true); dlgEl.close(); dlgEl.style.maxWidth=''; toast('اتضاف '+add.length+' سطر في «'+SCHEMA[S.type].sheet+'». متنساش تحفظ.'); if(S.type!=='ownerCerts') st.ui.subsTab=S.type==='subRates'?'rates':S.type==='subWork'?'work':S.type; render(); };
     }
   }
@@ -937,9 +967,11 @@ function vPortfolio(m){
     const notes=[]; if(P.planned==null) notes.push('المخطط زمني: مفيش جدول زمني مربوط بالبنود');
     else if(!P.planSrc){ const rt={}; boqOf(c).forEach(b=>rt[str(b['رقم البند'])]=num(b['سعر الوحدة'])); const pc0=st.db.activities.reduce((t,a)=>str(a['كود المشروع'])===c?t+num(a['الكمية المخططة'])*(rt[str(a['رقم البند'])]||0):t,0); if(cv&&pc0<cv*0.95) notes.push('الجدول الزمني مربوط بـ'+fmt(pc0/cv*100,0)+'% بس من قيمة العقد، فالمخطط أقل من الحقيقي'); } if(!P.ev) notes.push('مفيش كميات منفذة متسجلة لسه'); if(!certN) notes.push('مفيش مستخلصات مالك متسجلة');
     if(!months.length) notes.push(costAll?'الهامش مش محسوب: محتاج شهر فيه مسير رواتب معتمد ومنفذ مع بعض':'مفيش تكلفة متسجلة');
-    const plan=P.planned!=null?P.planned:P.elapsed; return {p,c,P,cv,cert,certOk,certN,certTo,mc,me,months:months.map(([k])=>k.split('|')[1]),costAll,AL,over,full,near,ln,lastD,lastS,notes,plan,planTime:P.planned==null}; });
+    const plan=P.planned!=null?P.planned:P.elapsed; const done=str(p['الحالة'])==='منتهي'; const finOk=st.db.ownerCertSum.some(r=>str(r['كود المشروع'])===c&&/ختامي/.test(str(r['رقم المستخلص']))&&/(معتمد|صرف)/.test(str(r['الحالة']))); const certOk2=finOk?cert:certOk; let ret=0; st.db.ownerCertSum.filter(r=>str(r['كود المشروع'])===c&&(!r['إلى تاريخ']||r['إلى تاريخ']<=d)).forEach(r=>{ const m=str(r['ملاحظات']).match(/محجوز[^·]*?(\d[\d,]{3,}\.\d{1,2})/); ret=m?num(m[1].replace(/,/g,'')):ret+num(r['الاستقطاعات (ضمان)']); });
+    if(done){ const keep=notes.filter(n=>!/المخطط|الجدول الزمني|الهامش/.test(n)); notes.length=0; notes.push(...keep); } if(done) notes.unshift('المشروع منتهي ومسلّم'+(str(p['ملاحظات']).match(/تسليم[^.]*\d{2}-\d{2}-\d{4}/)?': '+str(p['ملاحظات']).match(/تسليم[^.]*\d{2}-\d{2}-\d{4}/)[0]:'')+'. القيمة النهائية '+fmt(P.ev)+' من عقد '+fmt(cv)+(ret?'، والمحجوز عند العميل '+fmt(ret):''));
+    return {p,c,P,cv,cert,certOk:certOk2,certN,certTo,done,ret,mc,me,months:months.map(([k])=>k.split('|')[1]),costAll,AL,over,full,near,ln,lastD,lastS,notes,plan,planTime:P.planned==null}; });
   const T=k=>rows.reduce((t,x)=>t+(k(x)||0),0); const tv=T(x=>x.cv), te=T(x=>x.P.ev), tc=T(x=>x.cert), tpv=T(x=>x.P.planned!=null?x.P.pv:x.plan*x.cv), tmc=T(x=>x.mc), tme=T(x=>x.me);
-  const withEv=rows.filter(x=>x.P.ev>0), behind=withEv.filter(x=>x.plan!=null&&x.P.executed<x.plan-0.005).length, nAl=T(x=>x.over.length+x.full.length);
+  const withEv=rows.filter(x=>x.P.ev>0&&!x.done), behind=withEv.filter(x=>x.plan!=null&&x.P.executed<x.plan-0.005).length, nAl=T(x=>x.over.length+x.full.length);
   let h='<div class="card noprint"><div class="row"><label class="f">حتى تاريخ<input type="date" id="pfd" value="'+d+'"></label><button class="btn" onclick="print()">طباعة / PDF</button><button class="btn" onclick="mergeProjectFiles()">تحديث من ملفات المشاريع</button></div>'+(st.pay?'':'<div class="warn">ملف الرواتب مش مفتوح، فالتكلفة والهامش من غير الرواتب.</div>')+'</div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">قيمة العقود ('+rows.length+' مشاريع)</div><div class="v">'+fmt(tv)+'</div></div>'+
     '<div class="kpi"><div class="l">المخطط لحد '+dl(d)+'</div><div class="v">'+fmt(tpv)+'</div><div class="muted" style="font-size:11px">'+pc(tv?tpv/tv:null)+' من العقود</div></div>'+
@@ -948,13 +980,13 @@ function vPortfolio(m){
     '<div class="kpi '+(tme-tmc>=0?'g':'r')+'"><div class="l">هامش الشهور المحسوبة</div><div class="v">'+(tmc?fmt(tme-tmc):'-')+'</div><div class="muted" style="font-size:11px">'+(tmc?'منفذ '+fmt(tme)+' − تكلفة '+fmt(tmc):'محتاج تكلفة ومنفذ في نفس الشهر')+'</div></div>'+
     '<div class="kpi '+(behind?'r':'g')+'"><div class="l">متأخر عن المخطط</div><div class="v">'+behind+'</div><div class="muted" style="font-size:11px">من '+withEv.length+' مشاريع فيها منفذ متسجل</div></div><div class="kpi '+(nAl?'r':'g')+'"><div class="l">بنود وصلت كمية العقد أو عدتها</div><div class="v">'+nAl+'</div></div></div>';
   const meter=(lbl,v,col,sub)=>'<div class="mt"><span>'+lbl+'</span><div class="bar"><i style="width:'+Math.max(0,Math.min(100,(v||0)*100))+'%;background:'+col+'"></i></div><b>'+pc(v)+'</b>'+(sub?'<em>'+sub+'</em>':'')+'</div>';
-  h+='<div class="pgrid">'+rows.map(x=>{ const spi=x.P.pv?x.P.ev/x.P.pv:null; const late=x.plan!=null&&x.P.executed!=null&&x.P.executed<x.plan-0.005; const mg=x.me-x.mc;
-    const al=x.over.concat(x.full,x.near).slice(0,3).map(a=>'<li class="'+(a.over?'neg':a.full?'neg':'')+'">'+esc(a.it)+' · '+esc(a.desc.slice(0,38))+' <b>'+fmt(a.pct*100,0)+'%</b></li>').join('');
-    return '<div class="pcard"><div class="ph"><div><b>'+esc(x.c)+'</b> <span>'+esc(str(x.p['اسم المشروع']))+'</span></div><span class="tag '+(late?'r':'g')+'">'+(x.P.ev?(late?'متأخر':'في الموعد أو أسبق'):'لسه مفيش منفذ')+'</span></div>'+
+  h+='<div class="pgrid">'+rows.map(x=>{ const spi=x.P.pv?x.P.ev/x.P.pv:null; const done=x.done; const late=!done&&x.plan!=null&&x.P.executed!=null&&x.P.executed<x.plan-0.005; const mg=x.me-x.mc;
+    const al=(done?[]:x.over.concat(x.full,x.near)).slice(0,3).map(a=>'<li class="'+(a.over?'neg':a.full?'neg':'')+'">'+esc(a.it)+' · '+esc(a.desc.slice(0,38))+' <b>'+fmt(a.pct*100,0)+'%</b></li>').join('');
+    return '<div class="pcard"><div class="ph"><div><b>'+esc(x.c)+'</b> <span>'+esc(str(x.p['اسم المشروع']))+'</span></div><span class="tag '+(done?'b':late?'r':'g')+'">'+(done?'منتهي ومسلّم':x.P.ev?(late?'متأخر':'في الموعد أو أسبق'):'لسه مفيش منفذ')+'</span></div>'+
       '<div class="muted">'+esc(str(x.p['العميل / المالك']))+(str(x.p['مدير المشروع'])?' · '+esc(str(x.p['مدير المشروع'])):'')+' · من '+dl(x.P.start)+' إلى '+dl(x.P.end)+'</div>'+
-      meter('الزمن المنقضي',x.P.elapsed,'#9AA5B8')+meter('المخطط',x.plan,'#7A9CC6',x.planTime?'زمني':'')+meter('المنفذ',x.P.executed,'#1E7B45')+meter('المستخلص',x.cv?x.cert/x.cv:null,'#E07B24',x.certN?x.certN+' مستخلص لحد '+dl(x.certTo):'')+
+      (done?'':meter('الزمن المنقضي',x.P.elapsed,'#9AA5B8')+meter('المخطط',x.plan,'#7A9CC6',x.planTime?'زمني':''))+meter(done?'المنفذ النهائي من قيمة العقد':'المنفذ',x.P.executed,'#1E7B45')+meter('المستخلص',x.cv?x.cert/x.cv:null,'#E07B24',x.certN?x.certN+' مستخلص لحد '+dl(x.certTo):'')+
       '<div class="pfg"><span>قيمة العقد</span><b>'+fmt(x.cv)+'</b><span>المنفذ</span><b>'+fmt(x.P.ev)+'</b><span>المخطط</span><b>'+fmt(x.P.planned!=null?x.P.pv:null)+'</b><span>المستخلص المقدم</span><b>'+fmt(x.cert)+'</b>'+(x.certOk!=null?'<span>منه معتمد</span><b>'+fmt(x.certOk)+'</b>':'')+
-      '<span>مؤشر الأداء (SPI)</span><b class="'+(spi!=null&&spi<1?'neg':'pos')+'">'+(spi!=null?fmt(spi,2):'-')+'</b><span>منفذ لسه ما اتقدمش</span><b>'+(x.certN?fmt(x.P.ev-x.cert):'-')+'</b>'+
+      (done?(x.ret?'<span>محجوز عند العميل</span><b>'+fmt(x.ret)+'</b>':''):'<span>مؤشر الأداء (SPI)</span><b class="'+(spi!=null&&spi<1?'neg':'pos')+'">'+(spi!=null?fmt(spi,2):'-')+'</b>')+'<span>منفذ لسه ما اتقدمش</span><b>'+(x.certN?fmt(x.P.ev-x.cert):'-')+'</b>'+
       '<span>التكلفة'+(x.months.length?' <small dir="ltr">'+x.months.join('، ')+'</small>':'')+'</span><b>'+(x.mc?fmt(x.mc):'-')+'</b><span>الهامش</span><b class="'+(mg<0?'neg':'pos')+'">'+(x.mc?fmt(mg)+' ('+fmt(mg/x.me*100,1)+'%)':'-')+'</b>'+
       (x.ln?'<span>إنجاز الخطوط</span><b>'+pc(x.ln.overall)+' من '+fmt(x.ln.totalLen||0)+' م</b>':'')+'<span>آخر إدخال</span><b>'+(x.lastD?dl(x.lastD)+' <small>'+esc(x.lastS)+'</small>':'-')+'</b></div>'+
       (al?'<div class="pal"><div class="muted">بنود وصلت 90% من كمية العقد أو أكتر ('+x.AL.length+')</div><ul>'+al+'</ul></div>':'')+
