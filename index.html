@@ -100,6 +100,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   <button data-tab="daily">اليومية</button>
   <button data-tab="prices">الأسعار والمستخدمين</button>
   <button data-tab="emps">موظفو المشروع</button>
+  <button data-tab="wo">أوامر العمل والمستخلصات</button>
   <button data-tab="subs">المقاولين الباطن</button>
   <button data-tab="lines">الشبكات والخطوط</button>
   <button data-tab="maps">الخرائط والرسومات</button>
@@ -443,9 +444,11 @@ const SCHEMA = {
  subWork:{sheet:'أعمال المقاولين اليومية',cols:['التاريخ', 'كود المشروع', 'اسم المقاول', 'رقم العقد', 'رقم البند', 'رقم الخط / المنطقة', 'الوصف', 'الكمية', 'سعر المقاول', 'القيمة', 'ملاحظات', 'أدخلها']},
  subRates:{sheet:'أسعار المقاولين',cols:['كود المشروع', 'اسم المقاول', 'رقم العقد', 'رقم البند', 'الوحدة', 'سعر الوحدة', 'من تاريخ', 'ملاحظات']},
  ownerCerts:{sheet:'مستخلصات المالك',cols:['كود المشروع','رقم المستخلص','من تاريخ','إلى تاريخ','رقم البند','الوصف','الوحدة','الكمية التعاقدية','سعر الوحدة','الكمية السابقة','الكمية الحالية','إجمالي الكمية','قيمة الحالي','إجمالي القيمة','ملف المستخلص (PDF)','ملاحظات']},
- ownerCertSum:{sheet:'ملخص مستخلصات المالك',cols:['كود المشروع','رقم المستخلص','من تاريخ','إلى تاريخ','قيمة الأعمال قبل الضريبة','الضريبة','الإجمالي شامل الضريبة','الاستقطاعات (ضمان)','غرامات وخصومات','صافي المستحق','الحالة','ملف المستخلص (PDF)','ملاحظات']},
+ ownerCertSum:{sheet:'ملخص مستخلصات المالك',cols:['كود المشروع','رقم المستخلص','من تاريخ','إلى تاريخ','قيمة الأعمال قبل الضريبة','الضريبة','الإجمالي شامل الضريبة','الاستقطاعات (ضمان)','غرامات وخصومات','صافي المستحق','الحالة','ملف المستخلص (PDF)','ملاحظات','تاريخ التقديم','تاريخ الاعتماد','تاريخ الصرف','أوامر العمل المرتبطة']},
  certs:{sheet:'مستخلصات المقاولين',cols:['كود المشروع', 'اسم المقاول', 'رقم العقد', 'رقم المستخلص', 'من تاريخ', 'إلى تاريخ', 'رقم البند', 'الوصف', 'الوحدة', 'الكمية السابقة', 'الكمية الحالية', 'سعر الوحدة', 'قيمة الحالي', 'الاستقطاعات', 'صافي المستحق', 'ملف المستخلص (PDF)', 'ملاحظات']},
- workOrders:{sheet:'أوامر العمل',cols:['كود المشروع', 'رقم أمر العمل', 'تاريخ الأمر', 'الموقع / المنطقة', 'رقم البند', 'الوصف', 'الكمية', 'الحالة', 'ملف الأمر (PDF)', 'ملاحظات']},
+ workOrders:{sheet:'أوامر العمل',cols:['كود المشروع', 'رقم أمر العمل', 'تاريخ الأمر', 'الموقع / المنطقة', 'رقم البند', 'الوصف', 'الكمية', 'الحالة', 'ملف الأمر (PDF)', 'ملاحظات', 'نوع أمر العمل', 'تاريخ النهاية', 'رقم المقطع', 'الوحدة', 'سعر الوحدة', 'القيمة (بدون ضريبة)', 'الكمية المنفذة', 'القيمة المنفذة', 'رقم المستخلص']},
+ supplies:{sheet:'توريدات المواد',cols:['كود المشروع','رقم البند','الوصف','الوحدة','رقم أمر الشراء','الكمية الموردة','تاريخ التوريد','ملاحظات']},
+ monthPlan:{sheet:'الخطة الشهرية',cols:['كود المشروع','الشهر (نهاية الشهر)','المخطط الشهري','المخطط التراكمي','المصدر']},
  safety:{sheet:'السلامة',cols:['التاريخ', 'كود المشروع', 'رقم الخط / المنطقة', 'أداة السلامة', 'العدد', 'الحالة', 'ملاحظات', 'أدخلها']},
  photos:{sheet:'صور الموقع',cols:['التاريخ', 'كود المشروع', 'التوقيت', 'رقم الخط / المنطقة', 'رقم النشاط', 'الوصف', 'اسم الملف', 'أدخلها']},
  survey:{sheet:'قائمة الحصر',cols:['كود المشروع','النوع','الزون / الحي','رقم الخط / المنطقة','من منهل / عقدة','إلى منهل / عقدة','القطر (مم)','مادة الماسورة','الطول (م)','متوسط العمق (م)','رقم اللوحة','الحالة','ملاحظات']},
@@ -455,11 +458,11 @@ const SCHEMA = {
  settings:{sheet:'الإعدادات',cols:['المفتاح','القيمة','البيان']},
  log:{sheet:'سجل التعديلات',cols:['الوقت','الإجراء','الورقة','التفاصيل']}
 };
-const DATE_COLS = new Set(['تاريخ الإدخال','بداية معدلة','نهاية معدلة','تاريخ العقد','تاريخ الأمر','تاريخ البدء','تاريخ الانتهاء','من تاريخ','إلى تاريخ','تاريخ السعر','التاريخ','بداية مخططة','نهاية مخططة']);
-const NUM_COLS = new Set(['إجمالي الكمية','إجمالي القيمة','قيمة الأعمال قبل الضريبة','الضريبة','الإجمالي شامل الضريبة','الاستقطاعات (ضمان)','غرامات وخصومات','الكمية المعدلة','سعر الساعة','السعر اليومي','الطول (م)','متوسط العمق (م)','رقم النشاط','سعر المقاول','القيمة','طول التصريح (م)','عرض الحفرية (م)','قيمة العقد','الكمية السابقة','الكمية الحالية','قيمة الحالي','الاستقطاعات','صافي المستحق','القطر (مم)','الطول التصميمي (م)','العمق (م)','الطول المنفذ (م)','قيمة العقد (بدون ضريبة)','الكمية التعاقدية','سعر الوحدة','السعر','ساعات عادية','ساعات إضافية','العدد','ساعات التشغيل','الكمية','الكمية المنفذة','المبلغ','الكمية المخططة','التكلفة المخططة']);
+const DATE_COLS = new Set(['تاريخ النهاية','تاريخ التقديم','تاريخ الاعتماد','تاريخ الصرف','تاريخ التوريد','الشهر (نهاية الشهر)','تاريخ الإدخال','بداية معدلة','نهاية معدلة','تاريخ العقد','تاريخ الأمر','تاريخ البدء','تاريخ الانتهاء','من تاريخ','إلى تاريخ','تاريخ السعر','التاريخ','بداية مخططة','نهاية مخططة']);
+const NUM_COLS = new Set(['القيمة (بدون ضريبة)','القيمة المنفذة','الكمية الموردة','المخطط الشهري','المخطط التراكمي','إجمالي الكمية','إجمالي القيمة','قيمة الأعمال قبل الضريبة','الضريبة','الإجمالي شامل الضريبة','الاستقطاعات (ضمان)','غرامات وخصومات','الكمية المعدلة','سعر الساعة','السعر اليومي','الطول (م)','متوسط العمق (م)','رقم النشاط','سعر المقاول','القيمة','طول التصريح (م)','عرض الحفرية (م)','قيمة العقد','الكمية السابقة','الكمية الحالية','قيمة الحالي','الاستقطاعات','صافي المستحق','القطر (مم)','الطول التصميمي (م)','العمق (م)','الطول المنفذ (م)','قيمة العقد (بدون ضريبة)','الكمية التعاقدية','سعر الوحدة','السعر','ساعات عادية','ساعات إضافية','العدد','ساعات التشغيل','الكمية','الكمية المنفذة','المبلغ','الكمية المخططة','التكلفة المخططة']);
 const STAGES = ['مسح وتحديد','حفر','فرشة','تركيب المواسير','غرف التفتيش','اختبار','ردم','إعادة السفلتة','تسليم'];
 const STAGE_W = {'حفر':20,'فرشة':5,'تركيب المواسير':30,'غرف التفتيش':10,'اختبار':10,'ردم':15,'إعادة السفلتة':10};
-const ROLE_TABS = {'مدير':null,'مكتب رئيسي':null,'مهندس تخطيط وتكاليف':['dash','projects','daily','lines','maps','subs','prices','emps','reports'],'مهندس موقع':['daily','subs','lines','maps'],'عرض فقط':['dash','lines','maps','reports']};
+const ROLE_TABS = {'مدير':null,'مكتب رئيسي':null,'مهندس تخطيط وتكاليف':['dash','projects','daily','wo','lines','maps','subs','prices','emps','reports'],'مهندس موقع':['daily','subs','lines','maps'],'عرض فقط':['dash','wo','lines','maps','reports']};
 const LISTS = {'الدور':['مدير','مكتب رئيسي','مهندس تخطيط وتكاليف','مهندس موقع','عرض فقط'],'النوع':['صرف صحي','مياه','تصريف أمطار','أخرى'],'المرحلة':STAGES,'نوع التعاقد':['عقد','أمر شراء'],'الحالة':['جاري','متوقف','منتهي','جديد','ملغي','نشط','موقوف','سليمة','تحتاج صيانة','ناقصة'],'التوقيت':['أول اليوم','آخر اليوم','أثناء العمل'],'التوزيع':['على اليوم','على الشهر'],'ملكية / إيجار':['ملك','إيجار'],'نوع التشغيل':['إيجار يومي','إيجار شهري','معدات الشركة'],'نوع العامل':['موظف','خارجي']};
 const WORK_TYPES = ['حفر','تكسير أسفلت','نزح مياه','فرشة رمل','تركيب مواسير','تركيب غرف تفتيش','وصلات منزلية','اختبار ضغط','اختبار CCTV','ردم ودمك','إعادة سفلتة','تشطيب وتسليم'];
 const SAFETY_ITEMS = ['حواجز خرسانية (نيوجرسي)','حواجز بلاستيك','أقماع مرورية','لوحات تحذيرية','شريط تحذيري','إضاءات وفلاشرات','أسوار مؤقتة','ممرات مشاة','عامل إشارة','مشرف سلامة','طفاية حريق','صندوق إسعافات'];
@@ -579,7 +582,7 @@ function render(){ const m=document.getElementById('main'); userSelect(); const 
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===st.tab));
   if(!st.db){ m.innerHTML=needDb(); return; }
   if(st.ui.project && !canSee(st.ui.project)) st.ui.project='';
-  ({portfolio:vPortfolio,dash:vDash,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vReports,subs:vSubs,issues:vIssues})[st.tab](m); issueBadge(); }
+  ({portfolio:vPortfolio,dash:vDash,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vReports,wo:vWO,subs:vSubs,issues:vIssues})[st.tab](m); issueBadge(); }
 // ---------- الدخول التجريبي والصلاحيات ----------
 function curUser(){ if(st.cloudMe) return st.cloudMe; if(!st.db||!st.loginAs) return null; return st.db.users.find(u=>str(u['اسم المستخدم'])===st.loginAs)||null; }
 function curRole(){ const u=curUser(); return u?(str(u['الدور'])||'عرض فقط'):'مدير'; }
@@ -922,7 +925,7 @@ function vPortfolio(m){
   const rows=onProg.map(p=>{ const c=str(p['كود المشروع']); const P=projPct(c,d); const cv=num(p['قيمة العقد (بدون ضريبة)'])||P.bac;
     // المعتمد: آخر إجمالي لكل بند من مستخلصات المالك لحد التاريخ
     const lastBy={}; let certTo=''; st.db.ownerCerts.forEach(r=>{ if(str(r['كود المشروع'])!==c) return; const t=str(r['إلى تاريخ']); if(t&&t>d) return; const k=str(r['رقم البند']); if(!lastBy[k]||t>=str(lastBy[k]['إلى تاريخ'])) lastBy[k]=r; if(t>certTo) certTo=t; });
-    const cert=Object.values(lastBy).reduce((a,r)=>a+num(r['إجمالي القيمة']),0); const certN=new Set(st.db.ownerCerts.filter(r=>str(r['كود المشروع'])===c&&(!r['إلى تاريخ']||r['إلى تاريخ']<=d)).map(r=>str(r['رقم المستخلص']))).size;
+    const cert=Object.values(lastBy).reduce((a,r)=>a+num(r['إجمالي القيمة']),0); const CSx=st.db.ownerCertSum.filter(r=>str(r['كود المشروع'])===c&&num(r['قيمة الأعمال قبل الضريبة'])&&(!r['إلى تاريخ']||r['إلى تاريخ']<=d)); const certOk=CSx.some(r=>str(r['الحالة']))?CSx.filter(r=>/(صرف|تم\s*الاعتماد|معتمد)/.test(str(r['الحالة']))&&!/انتظار/.test(str(r['الحالة']))).reduce((t,r)=>t+num(r['قيمة الأعمال قبل الضريبة']),0):null; const certN=new Set(st.db.ownerCerts.filter(r=>str(r['كود المشروع'])===c&&(!r['إلى تاريخ']||r['إلى تاريخ']<=d)).map(r=>str(r['رقم المستخلص']))).size;
     const months=Object.entries(byM).filter(([k,a])=>k.startsWith(c+'|')&&a.cost>0&&a.earned>0&&(!payM||payM.has(k.split('|')[1]))); const mc=months.reduce((t,[,a])=>t+a.cost,0), me=months.reduce((t,[,a])=>t+a.earned,0);
     const costAll=Object.entries(byM).filter(([k])=>k.startsWith(c+'|')).reduce((t,[,a])=>t+a.cost,0);
     const AL=qtyAlerts(c,d); const over=AL.filter(a=>a.over), full=AL.filter(a=>a.full&&!a.over), near=AL.filter(a=>!a.full);
@@ -932,16 +935,16 @@ function vPortfolio(m){
     const g={}; [['dayActs','الكمية المنفذة','يومية الموقع'],['progress','الكمية المنفذة','كميات منفذة']].forEach(([k,qc,lbl])=>st.db[k].forEach(r=>{ if(str(r['كود المشروع'])!==c) return; const t=str(r['التاريخ']); if(!t||t>d) return; const b=boqOf(c).find(x=>str(x['رقم البند'])===str(r['رقم البند'])); const key=t+'|'+lbl; const o=g[key]=g[key]||{c,date:t,src:lbl,n:0,val:0,note:''}; o.n++; o.val+=num(r[qc])*(b?num(b['سعر الوحدة']):0); if(!o.note&&/التقرير اليومي/.test(str(r['ملاحظات']))) o.note='من التقرير اليومي (DPR)'; }));
     latest.push(...Object.values(g));
     const notes=[]; if(P.planned==null) notes.push('المخطط زمني: مفيش جدول زمني مربوط بالبنود');
-    else { const rt={}; boqOf(c).forEach(b=>rt[str(b['رقم البند'])]=num(b['سعر الوحدة'])); const pc0=st.db.activities.reduce((t,a)=>str(a['كود المشروع'])===c?t+num(a['الكمية المخططة'])*(rt[str(a['رقم البند'])]||0):t,0); if(cv&&pc0<cv*0.95) notes.push('الجدول الزمني مربوط بـ'+fmt(pc0/cv*100,0)+'% بس من قيمة العقد، فالمخطط أقل من الحقيقي'); } if(!P.ev) notes.push('مفيش كميات منفذة متسجلة لسه'); if(!certN) notes.push('مفيش مستخلصات مالك متسجلة');
+    else if(!P.planSrc){ const rt={}; boqOf(c).forEach(b=>rt[str(b['رقم البند'])]=num(b['سعر الوحدة'])); const pc0=st.db.activities.reduce((t,a)=>str(a['كود المشروع'])===c?t+num(a['الكمية المخططة'])*(rt[str(a['رقم البند'])]||0):t,0); if(cv&&pc0<cv*0.95) notes.push('الجدول الزمني مربوط بـ'+fmt(pc0/cv*100,0)+'% بس من قيمة العقد، فالمخطط أقل من الحقيقي'); } if(!P.ev) notes.push('مفيش كميات منفذة متسجلة لسه'); if(!certN) notes.push('مفيش مستخلصات مالك متسجلة');
     if(!months.length) notes.push(costAll?'الهامش مش محسوب: محتاج شهر فيه مسير رواتب معتمد ومنفذ مع بعض':'مفيش تكلفة متسجلة');
-    const plan=P.planned!=null?P.planned:P.elapsed; return {p,c,P,cv,cert,certN,certTo,mc,me,months:months.map(([k])=>k.split('|')[1]),costAll,AL,over,full,near,ln,lastD,lastS,notes,plan,planTime:P.planned==null}; });
+    const plan=P.planned!=null?P.planned:P.elapsed; return {p,c,P,cv,cert,certOk,certN,certTo,mc,me,months:months.map(([k])=>k.split('|')[1]),costAll,AL,over,full,near,ln,lastD,lastS,notes,plan,planTime:P.planned==null}; });
   const T=k=>rows.reduce((t,x)=>t+(k(x)||0),0); const tv=T(x=>x.cv), te=T(x=>x.P.ev), tc=T(x=>x.cert), tpv=T(x=>x.P.planned!=null?x.P.pv:x.plan*x.cv), tmc=T(x=>x.mc), tme=T(x=>x.me);
   const withEv=rows.filter(x=>x.P.ev>0), behind=withEv.filter(x=>x.plan!=null&&x.P.executed<x.plan-0.005).length, nAl=T(x=>x.over.length+x.full.length);
   let h='<div class="card noprint"><div class="row"><label class="f">حتى تاريخ<input type="date" id="pfd" value="'+d+'"></label><button class="btn" onclick="print()">طباعة / PDF</button><button class="btn" onclick="mergeProjectFiles()">تحديث من ملفات المشاريع</button></div>'+(st.pay?'':'<div class="warn">ملف الرواتب مش مفتوح، فالتكلفة والهامش من غير الرواتب.</div>')+'</div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">قيمة العقود ('+rows.length+' مشاريع)</div><div class="v">'+fmt(tv)+'</div></div>'+
     '<div class="kpi"><div class="l">المخطط لحد '+dl(d)+'</div><div class="v">'+fmt(tpv)+'</div><div class="muted" style="font-size:11px">'+pc(tv?tpv/tv:null)+' من العقود</div></div>'+
     '<div class="kpi g"><div class="l">المنفذ</div><div class="v">'+fmt(te)+'</div><div class="muted" style="font-size:11px">'+pc(tv?te/tv:null)+' من العقود</div></div>'+
-    '<div class="kpi o"><div class="l">المعتمد في مستخلصات المالك</div><div class="v">'+fmt(tc)+'</div></div>'+
+    '<div class="kpi o"><div class="l">مستخلصات المالك المقدمة</div><div class="v">'+fmt(tc)+'</div></div>'+
     '<div class="kpi '+(tme-tmc>=0?'g':'r')+'"><div class="l">هامش الشهور المحسوبة</div><div class="v">'+(tmc?fmt(tme-tmc):'-')+'</div><div class="muted" style="font-size:11px">'+(tmc?'منفذ '+fmt(tme)+' − تكلفة '+fmt(tmc):'محتاج تكلفة ومنفذ في نفس الشهر')+'</div></div>'+
     '<div class="kpi '+(behind?'r':'g')+'"><div class="l">متأخر عن المخطط</div><div class="v">'+behind+'</div><div class="muted" style="font-size:11px">من '+withEv.length+' مشاريع فيها منفذ متسجل</div></div><div class="kpi '+(nAl?'r':'g')+'"><div class="l">بنود وصلت كمية العقد أو عدتها</div><div class="v">'+nAl+'</div></div></div>';
   const meter=(lbl,v,col,sub)=>'<div class="mt"><span>'+lbl+'</span><div class="bar"><i style="width:'+Math.max(0,Math.min(100,(v||0)*100))+'%;background:'+col+'"></i></div><b>'+pc(v)+'</b>'+(sub?'<em>'+sub+'</em>':'')+'</div>';
@@ -949,26 +952,88 @@ function vPortfolio(m){
     const al=x.over.concat(x.full,x.near).slice(0,3).map(a=>'<li class="'+(a.over?'neg':a.full?'neg':'')+'">'+esc(a.it)+' · '+esc(a.desc.slice(0,38))+' <b>'+fmt(a.pct*100,0)+'%</b></li>').join('');
     return '<div class="pcard"><div class="ph"><div><b>'+esc(x.c)+'</b> <span>'+esc(str(x.p['اسم المشروع']))+'</span></div><span class="tag '+(late?'r':'g')+'">'+(x.P.ev?(late?'متأخر':'في الموعد أو أسبق'):'لسه مفيش منفذ')+'</span></div>'+
       '<div class="muted">'+esc(str(x.p['العميل / المالك']))+(str(x.p['مدير المشروع'])?' · '+esc(str(x.p['مدير المشروع'])):'')+' · من '+dl(x.P.start)+' إلى '+dl(x.P.end)+'</div>'+
-      meter('الزمن المنقضي',x.P.elapsed,'#9AA5B8')+meter('المخطط',x.plan,'#7A9CC6',x.planTime?'زمني':'')+meter('المنفذ',x.P.executed,'#1E7B45')+meter('المعتمد',x.cv?x.cert/x.cv:null,'#E07B24',x.certN?'مستخلص '+x.certN+' لحد '+dl(x.certTo):'')+
-      '<div class="pfg"><span>قيمة العقد</span><b>'+fmt(x.cv)+'</b><span>المنفذ</span><b>'+fmt(x.P.ev)+'</b><span>المخطط</span><b>'+fmt(x.P.planned!=null?x.P.pv:null)+'</b><span>المعتمد</span><b>'+fmt(x.cert)+'</b>'+
-      '<span>مؤشر الأداء (SPI)</span><b class="'+(spi!=null&&spi<1?'neg':'pos')+'">'+(spi!=null?fmt(spi,2):'-')+'</b><span>منفذ غير معتمد</span><b>'+(x.certN?fmt(x.P.ev-x.cert):'-')+'</b>'+
+      meter('الزمن المنقضي',x.P.elapsed,'#9AA5B8')+meter('المخطط',x.plan,'#7A9CC6',x.planTime?'زمني':'')+meter('المنفذ',x.P.executed,'#1E7B45')+meter('المستخلص',x.cv?x.cert/x.cv:null,'#E07B24',x.certN?x.certN+' مستخلص لحد '+dl(x.certTo):'')+
+      '<div class="pfg"><span>قيمة العقد</span><b>'+fmt(x.cv)+'</b><span>المنفذ</span><b>'+fmt(x.P.ev)+'</b><span>المخطط</span><b>'+fmt(x.P.planned!=null?x.P.pv:null)+'</b><span>المستخلص المقدم</span><b>'+fmt(x.cert)+'</b>'+(x.certOk!=null?'<span>منه معتمد</span><b>'+fmt(x.certOk)+'</b>':'')+
+      '<span>مؤشر الأداء (SPI)</span><b class="'+(spi!=null&&spi<1?'neg':'pos')+'">'+(spi!=null?fmt(spi,2):'-')+'</b><span>منفذ لسه ما اتقدمش</span><b>'+(x.certN?fmt(x.P.ev-x.cert):'-')+'</b>'+
       '<span>التكلفة'+(x.months.length?' <small dir="ltr">'+x.months.join('، ')+'</small>':'')+'</span><b>'+(x.mc?fmt(x.mc):'-')+'</b><span>الهامش</span><b class="'+(mg<0?'neg':'pos')+'">'+(x.mc?fmt(mg)+' ('+fmt(mg/x.me*100,1)+'%)':'-')+'</b>'+
       (x.ln?'<span>إنجاز الخطوط</span><b>'+pc(x.ln.overall)+' من '+fmt(x.ln.totalLen||0)+' م</b>':'')+'<span>آخر إدخال</span><b>'+(x.lastD?dl(x.lastD)+' <small>'+esc(x.lastS)+'</small>':'-')+'</b></div>'+
       (al?'<div class="pal"><div class="muted">بنود وصلت 90% من كمية العقد أو أكتر ('+x.AL.length+')</div><ul>'+al+'</ul></div>':'')+
       (x.notes.length?'<div class="pnote">'+x.notes.map(esc).join(' · ')+'</div>':'')+
       '<div class="noprint" style="margin-top:6px"><button class="btn small" data-go="'+esc(x.c)+'">افتح المشروع</button></div></div>'; }).join('')+'</div>';
-  h+='<div class="card desktop-only"><h2>مقارنة المشاريع حتى '+dl(d)+'</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>قيمة العقد</th><th>الزمن</th><th>المخطط</th><th>المنفذ</th><th>المعتمد</th><th>الفرق عن المخطط</th><th>قيمة المنفذ</th><th>قيمة المعتمد</th><th>الهامش (الشهور المحسوبة)</th><th>بنود عدت أو وصلت العقد</th><th>آخر إدخال</th></tr></thead><tbody>'+
+  h+='<div class="card desktop-only"><h2>مقارنة المشاريع حتى '+dl(d)+'</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>قيمة العقد</th><th>الزمن</th><th>المخطط</th><th>المنفذ</th><th>المستخلص</th><th>الفرق عن المخطط</th><th>قيمة المنفذ</th><th>قيمة المستخلص</th><th>الهامش (الشهور المحسوبة)</th><th>بنود عدت أو وصلت العقد</th><th>آخر إدخال</th></tr></thead><tbody>'+
     rows.map(x=>{ const dv=x.plan!=null&&x.P.executed!=null?x.P.executed-x.plan:null; return '<tr><td><b>'+esc(x.c)+'</b> '+esc(str(x.p['اسم المشروع']).slice(0,40))+'</td><td class="n">'+fmt(x.cv)+'</td><td class="n">'+pc(x.P.elapsed)+'</td><td class="n">'+pc(x.plan)+(x.planTime?' <span class="muted">(زمني)</span>':'')+'</td><td class="n">'+pc(x.P.executed)+'</td><td class="n">'+pc(x.cv?x.cert/x.cv:null)+'</td><td class="n '+(dv!=null&&dv<0?'neg':'pos')+'">'+(dv!=null?fmt(dv*100,1)+'%':'-')+'</td><td class="n">'+fmt(x.P.ev)+'</td><td class="n">'+fmt(x.cert)+'</td><td class="n '+(x.me-x.mc<0?'neg':'pos')+'">'+(x.mc?fmt(x.me-x.mc):'-')+'</td><td class="n '+(x.over.length+x.full.length?'neg':'')+'">'+(x.over.length+x.full.length)+'</td><td>'+dl(x.lastD)+'</td></tr>'; }).join('')+
     '<tr class="tot"><td>الإجمالي</td><td class="n">'+fmt(tv)+'</td><td></td><td class="n">'+pc(tv?tpv/tv:null)+'</td><td class="n">'+pc(tv?te/tv:null)+'</td><td class="n">'+pc(tv?tc/tv:null)+'</td><td></td><td class="n">'+fmt(te)+'</td><td class="n">'+fmt(tc)+'</td><td class="n">'+(tmc?fmt(tme-tmc):'-')+'</td><td class="n">'+nAl+'</td><td></td></tr></tbody></table></div></div>';
   latest.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
   h+='<div class="card"><h2>آخر الإدخالات</h2>'+(latest.length?'<div class="tw"><table><thead><tr><th>التاريخ</th><th>المشروع</th><th>المصدر</th><th>عدد البنود</th><th>القيمة بسعر العقد</th></tr></thead><tbody>'+latest.slice(0,8).map(o=>'<tr><td>'+dl(o.date)+'</td><td><b>'+esc(o.c)+'</b></td><td>'+esc(o.src)+(o.note?' <span class="muted">'+esc(o.note)+'</span>':'')+'</td><td class="n">'+o.n+'</td><td class="n">'+fmt(o.val)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="muted">مفيش إدخالات لسه.</div>')+'</div>';
   if(rest.length) h+='<div class="card"><div class="muted">مشاريع في ملف الرواتب لسه مالهاش جدول كميات في البرنامج: '+rest.map(p=>esc(str(p['كود المشروع'])+' '+str(p['اسم المشروع']).slice(0,30))).join('، ')+'</div></div>';
-  h+='<p class="muted">المخطط من الجدول الزمني المربوط بالبنود، ولو مفيش جدول مربوط بيبقى نسبة الزمن ومكتوب «زمني». المنفذ = الكميات المنفذة × سعر البند في جدول الكميات ÷ قيمة العقد. المعتمد = آخر إجمالي لكل بند في مستخلصات المالك. الهامش بيتحسب بس للشهور اللي فيها تكلفة ومنفذ مع بعض، والرواتب بتدخل لو ملف الرواتب مفتوح.</p>';
+  h+='<p class="muted">المخطط من الجدول الزمني المربوط بالبنود، ولو مفيش جدول مربوط بيبقى نسبة الزمن ومكتوب «زمني». المنفذ = الكميات المنفذة × سعر البند في جدول الكميات ÷ قيمة العقد. المستخلص = آخر إجمالي لكل بند في مستخلصات المالك المقدمة، و«منه معتمد» من حالة كل مستخلص في ملخص المستخلصات. الهامش بيتحسب بس للشهور اللي فيها تكلفة ومنفذ مع بعض، والرواتب بتدخل لو ملف الرواتب مفتوح.</p>';
   m.innerHTML=h; document.getElementById('pfd').onchange=e=>{ st.ui.pfDate=e.target.value; render(); };
   m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ st.ui.project=b.dataset.go; st.tab='projects'; render(); });
 }
 
 function allDates(){ const ds=[]; ['labor','equipLog','matLog','progress','expenses'].forEach(k=>st.db[k].forEach(r=>{ if(r['التاريخ']) ds.push(r['التاريخ']); })); st.db.equipment.forEach(q=>{ if(q['من تاريخ']) ds.push(q['من تاريخ']); }); ds.sort(); return ds; }
+
+// ---------- أوامر العمل والمستخلصات والتوريدات (مشاريع البلديات زي طريق الملك) ----------
+function woGroups(code){ const g={}; st.db.workOrders.filter(r=>str(r['كود المشروع'])===code&&str(r['رقم أمر العمل'])).forEach(r=>{ const k=str(r['رقم أمر العمل']);
+    const o=g[k]=g[k]||{no:k,type:str(r['نوع أمر العمل']),s:r['تاريخ الأمر']||'',e:r['تاريخ النهاية']||'',loc:str(r['الموقع / المنطقة']),seg:new Set(),v:0,ve:0,cert:'',st:new Set(),items:[],note:''};
+    if(str(r['رقم المقطع'])&&str(r['رقم المقطع'])!=='-') o.seg.add(str(r['رقم المقطع'])); const v=num(r['القيمة (بدون ضريبة)'])||num(r['الكمية'])*num(r['سعر الوحدة']); const ve=num(r['القيمة المنفذة'])||num(r['الكمية المنفذة'])*num(r['سعر الوحدة']);
+    o.v+=v; o.ve+=ve; if(str(r['رقم المستخلص'])) o.cert=str(r['رقم المستخلص']); o.st.add(str(r['الحالة'])); o.items.push(r); if(!o.note&&str(r['ملاحظات'])) o.note=str(r['ملاحظات']);
+    if(r['تاريخ الأمر']&&(!o.s||r['تاريخ الأمر']<o.s)) o.s=r['تاريخ الأمر']; if(r['تاريخ النهاية']&&r['تاريخ النهاية']>o.e) o.e=r['تاريخ النهاية']; });
+  return Object.values(g).map(o=>{ const sts=[...o.st]; o.status=sts.includes('ملغي')&&sts.length===1?'ملغي':sts.every(x=>x==='منتهي')?'منتهي':sts.some(x=>x==='جاري'||x==='منتهي')?'جاري':'جديد'; o.seg=[...o.seg].join('، '); return o; }); }
+function vWO(m){
+  const code=st.ui.project; const d=st.ui.woDate||today(); const mg=isHead(); const lim=!!(st.pay&&st.pay.limited)||curRole()==='مهندس موقع';
+  const dl=x=>'<span dir="ltr">'+esc(String(x||'-').slice(0,10))+'</span>'; const pc=v=>v==null||!isFinite(v)?'-':fmt(v*100,1)+'%';
+  let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="wp">'+projectOptions(code)+'</select></label><label class="f">لحد تاريخ<input type="date" id="wd" value="'+esc(d)+'"></label></div><p class="muted">أوامر العمل اللي بتصدر من المالك (البلدية)، والمستخلصات المقدمة، وتوريدات المواد بأوامر الشراء، والأداء الشهري مقابل الخطة. البيانات من آخر تقرير أسبوعي متحمّل، وبتتعدل من الجداول تحت.</p></div>';
+  if(!code){ m.innerHTML=h+'<div class="card warn">اختار مشروع.</div>'; bindWO(); return; }
+  const W=woGroups(code).sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.no<b.no?-1:1).filter(o=>!o.s||o.s<=d); const live=W.filter(o=>o.status!=='ملغي');
+  const tv=live.reduce((t,o)=>t+o.v,0), te=live.reduce((t,o)=>t+o.ve,0); const nDone=live.filter(o=>o.status==='منتهي').length, nNew=live.filter(o=>o.status==='جديد').length;
+  const over=live.filter(o=>o.v&&o.ve>o.v*1.0001), late=live.filter(o=>o.e&&o.e<d&&o.status!=='منتهي'&&o.v&&o.ve<o.v*0.999);
+  const P=projPct(code,d); const p=st.db.projects.find(x=>str(x['كود المشروع'])===code)||{};
+  if(!W.length){ h+='<div class="card info">مفيش أوامر عمل متسجلة للمشروع ده. تقدر تضيفها من الجدول تحت أو من «قراءة مستند (PDF)» في صفحة المقاولين.</div>'; }
+  else {
+    h+='<div class="card"><h2>أوامر العمل لحد '+dl(d)+'</h2><div class="kpis">'+
+      '<div class="kpi b"><div class="l">عدد أوامر العمل</div><div class="v">'+live.length+'</div><div class="muted" style="font-size:11px">منتهي '+nDone+' · جاري '+(live.length-nDone-nNew)+' · لسه ما بدأش '+nNew+(W.length>live.length?' · ملغي '+(W.length-live.length):'')+'</div></div>'+
+      (lim?'':'<div class="kpi o"><div class="l">قيمة الأوامر (بدون ضريبة)</div><div class="v">'+fmt(tv)+'</div><div class="muted" style="font-size:11px">'+pc(num(p['قيمة العقد (بدون ضريبة)'])?tv/num(p['قيمة العقد (بدون ضريبة)']):null)+' من قيمة العقد</div></div>'+
+      '<div class="kpi g"><div class="l">المنفذ في الأوامر</div><div class="v">'+fmt(te)+'</div><div class="muted" style="font-size:11px">'+pc(tv?te/tv:null)+' من قيمة الأوامر</div></div>')+
+      '<div class="kpi '+(over.length?'r':'g')+'"><div class="l">أوامر منفذها عدّى قيمتها</div><div class="v">'+over.length+'</div><div class="muted" style="font-size:11px">منها أكبر من 120%: '+over.filter(o=>o.ve>o.v*1.2).length+'</div></div>'+
+      '<div class="kpi '+(late.length?'r':'g')+'"><div class="l">أوامر خلص وقتها ولسه ما خلصتش</div><div class="v">'+late.length+'</div></div></div>';
+    const byT={}; live.forEach(o=>{ const t=byT[o.type||'بدون نوع']=byT[o.type||'بدون نوع']||{n:0,v:0,ve:0,done:0}; t.n++; t.v+=o.v; t.ve+=o.ve; if(o.status==='منتهي') t.done++; });
+    if(!lim) h+='<h3>حسب نوع أمر العمل</h3><div class="tw"><table><thead><tr><th>النوع</th><th>العدد</th><th>منتهي</th><th>القيمة</th><th>المنفذ</th><th>نسبة التنفيذ</th><th>من إجمالي الأوامر</th></tr></thead><tbody>'+
+      Object.entries(byT).sort((a,b)=>b[1].v-a[1].v).map(([k,t])=>'<tr><td>'+esc(k)+'</td><td class="n">'+t.n+'</td><td class="n">'+t.done+'</td><td class="n">'+fmt(t.v)+'</td><td class="n">'+fmt(t.ve)+'</td><td class="n">'+pc(t.v?t.ve/t.v:null)+'</td><td class="n">'+pc(tv?t.v/tv:null)+'</td></tr>').join('')+
+      '<tr class="tot"><td>الإجمالي</td><td class="n">'+live.length+'</td><td class="n">'+nDone+'</td><td class="n">'+fmt(tv)+'</td><td class="n">'+fmt(te)+'</td><td class="n">'+pc(tv?te/tv:null)+'</td><td class="n">100%</td></tr></tbody></table></div>';
+    const plannedTo=o=>{ if(!o.s||!o.e) return null; return d<o.s?0:d>=o.e?1:(dDiff(o.s,d)+1)/(dDiff(o.s,o.e)+1); };
+    h+='<h3>كل أمر عمل</h3><div class="tw"><table><thead><tr><th>رقم الأمر</th><th>النوع</th><th>من</th><th>إلى</th><th>المقطع / الموقع</th><th>البنود</th>'+(lim?'':'<th>القيمة</th><th>المنفذ</th>')+'<th>نسبة التنفيذ</th><th>المخطط لحد التاريخ</th><th>الحالة</th><th>المستخلص</th><th>ملاحظة</th></tr></thead><tbody>'+
+      W.map(o=>{ const r=o.v?o.ve/o.v:null; const pl=plannedTo(o); const flag=o.status==='ملغي'?'':o.v&&o.ve>o.v*1.2?'<span class="tag r">المنفذ أكبر من 120% من قيمة الأمر</span>':o.v&&o.ve>o.v*1.0001?'<span class="tag o">المنفذ أكبر من قيمة الأمر</span>':(o.e&&o.e<d&&o.status!=='منتهي'&&r!=null&&r<0.999)?'<span class="tag r">خلص وقته</span>':(pl!=null&&r!=null&&r<pl-0.2&&o.status!=='منتهي')?'<span class="tag o">متأخر عن مدته</span>':'';
+        return '<tr'+(o.status==='ملغي'?' class="muted"':'')+'><td><b>'+esc(o.no)+'</b></td><td>'+esc(o.type)+'</td><td>'+dl(o.s)+'</td><td>'+dl(o.e)+'</td><td>'+esc(o.seg||o.loc).slice(0,60)+'</td><td class="n">'+o.items.length+'</td>'+(lim?'':'<td class="n">'+fmt(o.v)+'</td><td class="n">'+fmt(o.ve)+'</td>')+'<td class="n">'+pc(r)+'</td><td class="n">'+pc(pl)+'</td><td>'+esc(o.status)+'</td><td>'+esc(o.cert)+'</td><td>'+flag+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    const noCert=live.filter(o=>!o.cert&&o.ve>0); if(!lim&&noCert.length) h+='<div class="info">'+noCert.length+' أمر عمل فيهم منفذ بقيمة '+fmt(noCert.reduce((t,o)=>t+o.ve,0))+' ولسه ما دخلوش مستخلص.</div>';
+    h+='</div>'; }
+  if(!lim){
+    const CS=st.db.ownerCertSum.filter(r=>str(r['كود المشروع'])===code).sort((a,b)=>num(a['رقم المستخلص'])-num(b['رقم المستخلص']));
+    if(CS.length){ const ok=r=>/صرف/.test(str(r['الحالة']))?'paid':/(تم\s*الاعتماد|معتمد)/.test(str(r['الحالة']))&&!/انتظار/.test(str(r['الحالة']))?'ok':'wait';
+      const sum=k=>CS.reduce((t,r)=>t+num(r[k]),0); const sp=CS.filter(r=>ok(r)==='paid').reduce((t,r)=>t+num(r['قيمة الأعمال قبل الضريبة']),0), sa=CS.filter(r=>ok(r)!=='wait').reduce((t,r)=>t+num(r['قيمة الأعمال قبل الضريبة']),0);
+      h+='<div class="card"><h2>مستخلصات المالك</h2><div class="kpis"><div class="kpi o"><div class="l">المقدم (بدون ضريبة)</div><div class="v">'+fmt(sum('قيمة الأعمال قبل الضريبة'))+'</div><div class="muted" style="font-size:11px">شامل الضريبة '+fmt(sum('الإجمالي شامل الضريبة'))+'</div></div><div class="kpi g"><div class="l">المعتمد</div><div class="v">'+fmt(sa)+'</div></div><div class="kpi b"><div class="l">المصروف</div><div class="v">'+fmt(sp)+'</div></div><div class="kpi '+(P.ev-sum('قيمة الأعمال قبل الضريبة')>0?'r':'g')+'"><div class="l">منفذ لسه ما اتقدمش في مستخلص</div><div class="v">'+fmt(P.ev-sum('قيمة الأعمال قبل الضريبة'))+'</div><div class="muted" style="font-size:11px">المنفذ في البرنامج '+fmt(P.ev)+'</div></div></div>'+
+        '<div class="tw"><table><thead><tr><th>رقم</th><th>تاريخ التقديم</th><th>القيمة بدون ضريبة</th><th>الضريبة</th><th>شامل الضريبة</th><th>الاعتماد</th><th>الصرف</th><th>الحالة</th><th>أوامر العمل</th><th>من وقت التقديم</th></tr></thead><tbody>'+
+        CS.map(r=>{ const t=r['تاريخ التقديم']||r['إلى تاريخ']; const age=t&&ok(r)!=='paid'?dDiff(t,d):null; return '<tr><td><b>'+esc(r['رقم المستخلص'])+'</b></td><td>'+dl(t)+'</td><td class="n">'+fmt(num(r['قيمة الأعمال قبل الضريبة']),2)+'</td><td class="n">'+fmt(num(r['الضريبة']),2)+'</td><td class="n">'+fmt(num(r['الإجمالي شامل الضريبة']),2)+'</td><td>'+dl(r['تاريخ الاعتماد'])+'</td><td>'+dl(r['تاريخ الصرف'])+'</td><td><span class="tag '+({paid:'g',ok:'b',wait:'o'})[ok(r)]+'">'+esc(str(r['الحالة'])||'-')+'</span></td><td style="font-size:12px">'+esc(str(r['أوامر العمل المرتبطة'])).slice(0,80)+'</td><td class="n'+(age>60?' neg':'')+'">'+(age!=null&&r['قيمة الأعمال قبل الضريبة']!==''?age+' يوم':'-')+'</td></tr>'; }).join('')+
+        '<tr class="tot"><td>الإجمالي</td><td></td><td class="n">'+fmt(sum('قيمة الأعمال قبل الضريبة'),2)+'</td><td class="n">'+fmt(sum('الضريبة'),2)+'</td><td class="n">'+fmt(sum('الإجمالي شامل الضريبة'),2)+'</td><td colspan="5"></td></tr></tbody></table></div><p class="muted">بنود كل مستخلص (الكميات السابقة والحالية) في صفحة «المشاريع وجدول الكميات» تحت «مستخلصات المالك».</p></div>'; }
+    // التوريدات
+    const SU=st.db.supplies.filter(r=>str(r['كود المشروع'])===code); const B=boqOf(code); const ex=execQty(code,d);
+    if(SU.length||mg){ const by={}; SU.forEach(r=>{ const k=str(r['رقم البند']); (by[k]=by[k]||{q:0,pos:[]}); by[k].q+=num(r['الكمية الموردة']); by[k].pos.push(str(r['رقم أمر الشراء'])+': '+fmt(num(r['الكمية الموردة']),2)); });
+      h+='<div class="card"><h2>توريدات المواد (أوامر الشراء)</h2>'+(Object.keys(by).length?'<div class="tw"><table><thead><tr><th>البند</th><th>الوصف</th><th>الوحدة</th><th>كمية العقد</th><th>المورد</th><th>أوامر الشراء</th><th>المنفذ</th><th>في المخزن / الموقع</th><th>المتبقي توريده من العقد</th><th>ملاحظة</th></tr></thead><tbody>'+
+        Object.entries(by).sort((a,b)=>num(a[0])-num(b[0])).map(([k,o])=>{ const b=B.find(x=>str(x['رقم البند'])===k)||{}; const ap=approvedQty(b); const q=ex[k]||0; const stock=o.q-q;
+          return '<tr><td><b>'+esc(k)+'</b></td><td>'+esc(str(b['وصف البند'])).slice(0,70)+'</td><td>'+esc(str(b['الوحدة']))+'</td><td class="n">'+fmt(ap,2)+'</td><td class="n">'+fmt(o.q,2)+'</td><td style="font-size:12px">'+esc(o.pos.join(' · '))+'</td><td class="n">'+fmt(q,2)+'</td><td class="n'+(stock<0?' neg':'')+'">'+fmt(stock,2)+'</td><td class="n">'+fmt(ap-o.q,2)+'</td><td>'+(stock<-1e-6?'<span class="tag r">المنفذ أكتر من المورد</span>':'')+(ap&&o.q>ap+1e-6?'<span class="tag r">المورد أكتر من العقد</span>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="muted">مفيش توريدات متسجلة.</div>')+'<details><summary>تعديل جدول التوريدات</summary><div id="tSU"></div></details></div>'; }
+    // الأداء الشهري
+    const MP=(st.db.monthPlan||[]).filter(r=>str(r['كود المشروع'])===code).sort((a,b)=>a['الشهر (نهاية الشهر)']<b['الشهر (نهاية الشهر)']?-1:1);
+    if(MP.length){ let prevEv=0; const rowsM=[]; for(const r of MP){ const e=r['الشهر (نهاية الشهر)']; const upto=e<d?e:d; if(rowsM.length&&upto<=rowsM[rowsM.length-1].upto) break; const pp=projPct(code,upto); rowsM.push({e,upto,mp:num(r['المخطط الشهري']),cum:pp.pv,ev:pp.ev,mEv:pp.ev-prevEv}); prevEv=pp.ev; if(e>=d) break; }
+      h+='<div class="card"><h2>الأداء الشهري مقابل الخطة</h2><div class="tw"><table><thead><tr><th>الشهر</th><th>المخطط في الشهر</th><th>المخطط التراكمي</th><th>المنفذ في الشهر</th><th>المنفذ التراكمي</th><th>مؤشر الأداء (SPI)</th></tr></thead><tbody>'+
+        rowsM.map(x=>{ const spi=x.cum?x.ev/x.cum:null; return '<tr><td>'+dl(x.upto)+(x.upto<x.e?' <span class="muted">(لحد النهارده)</span>':'')+'</td><td class="n">'+fmt(x.mp)+'</td><td class="n">'+fmt(x.cum)+'</td><td class="n">'+fmt(x.mEv)+'</td><td class="n">'+fmt(x.ev)+'</td><td class="n '+(spi!=null&&spi<1?'neg':'pos')+'">'+(spi!=null?fmt(spi,2):'-')+'</td></tr>'; }).join('')+'</tbody></table></div><p class="muted">المنفذ في الشهر بيطلع على تاريخ تسجيله، فالأرصدة الافتتاحية والتسويات بتظهر في شهرها. المخطط من «الخطة الشهرية» (Budgeted Cost من P6).</p><details><summary>تعديل الخطة الشهرية</summary><div id="tMP"></div></details></div>'; }
+  }
+  h+='<div class="card"><details'+(W.length?'':' open')+'><summary><b>جدول أوامر العمل (بند بند)</b></summary><div id="tWO"></div></details></div>';
+  m.innerHTML=h; bindWO();
+  editTable(document.getElementById('tWO'),'workOrders',r=>str(r['كود المشروع'])===code,{'كود المشروع':code,'الحالة':'جديد'},{readonly:['كود المشروع'],locked:!mg});
+  if(document.getElementById('tSU')) editTable(document.getElementById('tSU'),'supplies',r=>str(r['كود المشروع'])===code,{'كود المشروع':code},{readonly:['كود المشروع'],locked:!mg});
+  if(document.getElementById('tMP')) editTable(document.getElementById('tMP'),'monthPlan',r=>str(r['كود المشروع'])===code,{'كود المشروع':code},{readonly:['كود المشروع'],locked:!mg});
+}
+function bindWO(){ const p=document.getElementById('wp'); if(p) p.onchange=()=>{ st.ui.project=p.value; render(); }; const w=document.getElementById('wd'); if(w) w.onchange=()=>{ st.ui.woDate=w.value; render(); }; }
 
 function vDash(m){
   const month=st.ui.dashMonth; const from=month+'-01', to=month+'-'+String(E.monthDays(month)).padStart(2,'0');
@@ -1082,8 +1147,14 @@ function projPct(code, d){ const p=st.db.projects.find(x=>str(x['كود المش
   const B=boqOf(code); const rate={}; B.forEach(b=>rate[str(b['رقم البند'])]=num(b['سعر الوحدة']));
   const bac=num(p['قيمة العقد (بدون ضريبة)'])||B.reduce((t,b)=>t+approvedQty(b)*num(b['سعر الوحدة']),0);
   const ex=execQty(code,d); const ev=Object.entries(ex).reduce((t,[it,q])=>t+q*(rate[it]||0),0);
+  const mp=monthPlanPV(code,d,s); if(mp) return {elapsed, executed:bac?ev/bac:null, planned:bac?mp.pv/bac:null, ev, pv:mp.pv, bac, start:s, end:e, planSrc:'الخطة الشهرية'};
   let pv=0, plan=false; st.db.activities.forEach(a=>{ if(str(a['كود المشروع'])!==code) return; const s0=a['بداية معدلة']||a['بداية مخططة'], e0=a['نهاية معدلة']||a['نهاية مخططة']; const q=num(a['الكمية المخططة']); if(!s0||!e0||!q) return; plan=true; const f=d<s0?0:d>=e0?1:(dDiff(s0,d)+1)/(dDiff(s0,e0)+1); pv+=q*f*(rate[str(a['رقم البند'])]||0); });
   return {elapsed, executed:bac?ev/bac:null, planned:plan&&bac?pv/bac:null, ev, pv, bac, start:s, end:e}; }
+function monthPlanPV(code, d, start){ const M=(st.db.monthPlan||[]).filter(r=>str(r['كود المشروع'])===code&&r['الشهر (نهاية الشهر)']).sort((a,b)=>a['الشهر (نهاية الشهر)']<b['الشهر (نهاية الشهر)']?-1:1); if(!M.length) return null;
+  let prevEnd=null, prevCum=0; for(const r of M){ const e=r['الشهر (نهاية الشهر)'], cum=num(r['المخطط التراكمي'])||prevCum+num(r['المخطط الشهري']);
+    if(d<=e){ const s0=prevEnd?prevEnd:(start&&start<e?dAdd(start,-1):dAdd(e,-30)); const f=Math.max(0,Math.min(1,dDiff(s0,d)/Math.max(1,dDiff(s0,e)))); return {pv:prevCum+(cum-prevCum)*f}; }
+    prevEnd=e; prevCum=cum; } return {pv:prevCum}; }
+function dAdd(a,n){ const t=new Date(a+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); }
 function pctKpis(code, d){ const P=projPct(code,d); const k=(l,v,c,sub)=>'<div class="kpi '+c+'"><div class="l">'+l+'</div><div class="v">'+(v===null?'-':fmt(v*100,1)+'%')+'</div>'+(sub?'<div class="muted" style="font-size:11px">'+sub+'</div>':'')+'</div>';
   const late=P.planned!==null&&P.executed!==null&&P.executed<P.planned;
   return '<div class="kpis">'+k('نسبة المدة المنقضية',P.elapsed,'',P.start&&P.end?esc(P.start)+' ← '+esc(P.end):'تواريخ المشروع ناقصة')+k('نسبة الأعمال المنفذة',P.executed,late?'r':'g','قيمة المنفذ '+fmt(P.ev)+' من '+fmt(P.bac))+k('نسبة الأعمال المخطط تنفيذها',P.planned,'o',P.planned===null?'مفيش جدول زمني مربوط':'المخطط '+fmt(P.pv))+'</div>'; }
@@ -1138,7 +1209,7 @@ function vDaily(m){
   const ex=execQty(code,d);
   acts.forEach(a=>{ const n=str(a['رقم النشاط']); const ai=st.db.dayActs.indexOf(a); const fa=r=>f(r)&&str(r['رقم النشاط'])===n;
     const b=B.find(x=>str(x['رقم البند'])===str(a['رقم البند']));
-    const typ=str(a['نوع النشاط']); const its=B.filter(x=>!typ||(str(x['نوع النشاط'])||'أعمال أخرى')===typ);
+    const typ=str(a['نوع النشاط']); const woIt=str(a['رقم أمر العمل'])?new Set(st.db.workOrders.filter(r=>str(r['كود المشروع'])===code&&str(r['رقم أمر العمل'])===str(a['رقم أمر العمل'])).map(r=>str(r['رقم البند']))):null; const its=B.filter(x=>(!typ||(str(x['نوع النشاط'])||'أعمال أخرى')===typ)&&(!woIt||!woIt.size||woIt.has(str(x['رقم البند']))));
     const zone=str(a['الزون / الحي']); const lineRows=SV.filter(r=>str(r['النوع'])!=='منهل'&&(!zone||str(r['الزون / الحي'])===zone));
     const lines=[...new Set(lineRows.map(r=>str(r['رقم الخط / المنطقة'])))];
     const ln=str(a['رقم الخط / المنطقة']); const segs=SV.filter(r=>str(r['النوع'])!=='منهل'&&str(r['رقم الخط / المنطقة'])===ln&&str(r['من منهل / عقدة']));
@@ -1155,6 +1226,11 @@ function vDaily(m){
       if(locOpts.length) c+='<label class="f">المقطع أو رقم المانهول<select data-loc="'+ai+'"><option value=""></option>'+locOpts.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===curLoc?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
       else c+=inp('من منهل / عقدة','رقم المانهول / النقطة');
     } else c+=inp('الزون / الحي','الزون / المنطقة')+inp('رقم الخط / المنطقة','الخط',null,' list="lLnD"')+inp('من منهل / عقدة','من منهل')+inp('إلى منهل / عقدة','إلى منهل');
+    const WOs=isNet?[]:woGroups(code).filter(o=>o.status!=='ملغي'&&o.status!=='منتهي'&&(!o.s||o.s<=d));
+    if(WOs.length||str(a['رقم أمر العمل'])){ const cw=str(a['رقم أمر العمل']); const wo=woGroups(code).find(o=>o.no===cw);
+      c+='</div><div class="row"><label class="f">أمر العمل<select data-wo="'+ai+'"><option value=""></option>'+WOs.concat(wo&&!WOs.includes(wo)?[wo]:[]).map(o=>'<option value="'+esc(o.no)+'"'+(o.no===cw?' selected':'')+'>'+esc(o.no+' · '+o.type+(o.seg?' · '+o.seg:''))+'</option>').join('')+'</select></label>'+
+        (wo?'<div class="info" style="flex:1">'+esc(wo.loc).slice(0,80)+(wo.seg?' · المقطع '+esc(wo.seg):'')+' · من '+esc(wo.s)+' لـ '+esc(wo.e)+' · بنود الأمر: '+wo.items.map(r=>{ const b=B.find(x=>str(x['رقم البند'])===str(r['رقم البند'])); const q=num(r['الكمية']), qe=num(r['الكمية المنفذة']); return esc(str(r['رقم البند']))+' (باقي '+fmt(q-qe,2)+' من '+fmt(q,2)+(b?' '+esc(str(b['الوحدة'])):'')+')'; }).join('، ')+'</div>':'');
+    }
     c+='</div><h4>2) النشاط والبند والكمية</h4><div class="row">'+sel('نوع النشاط',types,'ا. نوع النشاط');
     c+='<label class="f">ب. رقم البند (اكتبه)<input data-af="رقم البند" data-ai="'+ai+'" list="lBoqAll" value="'+esc(str(a['رقم البند']))+'" style="width:110px"></label>';
     c+='<label class="f">أو اختار من بنود النوع<select data-pick="'+ai+'"><option value=""></option>'+its.map(x=>'<option value="'+esc(str(x['رقم البند']))+'"'+(str(x['رقم البند'])===str(a['رقم البند'])?' selected':'')+'>'+esc(str(x['رقم البند'])+' · '+str(x['وصف البند']).slice(0,70))+'</option>').join('')+'</select></label>';
@@ -1190,6 +1266,8 @@ function vDaily(m){
     if(['رقم البند','رقم الخط / المنطقة'].includes(c)) syncKids(a);
     setDirty(true); re(); }));
   box.querySelectorAll('[data-pick]').forEach(el=>el.addEventListener('change',()=>{ const a=st.db.dayActs[+el.dataset.pick]; a['رقم البند']=el.value; const bb=B.find(x=>str(x['رقم البند'])===el.value); if(bb) a['نوع النشاط']=str(bb['نوع النشاط'])||'أعمال أخرى'; syncKids(a); setDirty(true); re(); }));
+  box.querySelectorAll('[data-wo]').forEach(el=>el.addEventListener('change',()=>{ const a=st.db.dayActs[+el.dataset.wo]; a['رقم أمر العمل']=el.value; const wo=woGroups(code).find(o=>o.no===el.value);
+    if(wo){ a['الزون / الحي']=wo.loc.slice(0,120); a['رقم الخط / المنطقة']=wo.seg||wo.no; if(wo.items.length===1){ a['رقم البند']=str(wo.items[0]['رقم البند']); const bb=B.find(x=>str(x['رقم البند'])===a['رقم البند']); if(bb) a['نوع النشاط']=str(bb['نوع النشاط'])||'أعمال أخرى'; } syncKids(a); } setDirty(true); re(); }));
   box.querySelectorAll('[data-loc]').forEach(el=>el.addEventListener('change',()=>{ const a=st.db.dayActs[+el.dataset.loc]; const [fr,to]=el.value.split('|'); a['من منهل / عقدة']=fr||''; a['إلى منهل / عقدة']=to||''; setDirty(true); re(); }));
   box.querySelectorAll('[data-delact]').forEach(el=>el.addEventListener('click',()=>{ const a=st.db.dayActs[+el.dataset.delact]; const n=str(a['رقم النشاط']); if(!confirm('تحذف نشاط '+n+' بكل الخامات والمعدات والعمالة والصور اللي تبعه؟')) return;
     ['matLog','equipLog','labor','photos'].forEach(k=>{ st.db[k]=st.db[k].filter(r=>!(f(r)&&str(r['رقم النشاط'])===n)); }); st.db.dayActs.splice(+el.dataset.delact,1); logAct('حذف نشاط','أنشطة اليومية',code+' '+d+' نشاط '+n); setDirty(true); re(); }));
@@ -1579,6 +1657,13 @@ window.cloudUploadPayroll = async function(){
   if(!confirm('هرفع ملف الرواتب «'+p.file.name+'» ('+pay.employees.length+' موظف، '+pay.runRows.length+' سطر مسير) مكان اللي على الموقع.\nبيترفع بس اللي البرنامج محتاجه للتكلفة، من غير أرقام هوية أو حسابات بنكية أو جوالات. أكمّل؟')) return;
   const wb=XLSX.read(new Uint8Array(await p.file.arrayBuffer()),{type:'array'}); const setRows=sheetRows(wb,'الإعدادات')||[];
   try{
+    // الرقم الوظيفي في ملف الرواتب غالبًا هو رقم الهوية/الإقامة، فمش بيترفع: بيتحول لرمز ثابت (HMAC بمفتاح سري محفوظ للإدارة بس)
+    let ks=await api('/rest/v1/pc_secrets?key=eq.emp_key&select=value'); let key=ks&&ks[0]&&ks[0].value;
+    if(!key){ const rb=crypto.getRandomValues(new Uint8Array(32)); key=[...rb].map(x=>x.toString(16).padStart(2,'0')).join(''); await api('/rest/v1/pc_secrets',{method:'POST',headers:{'Prefer':'return=minimal'},json:[{key:'emp_key',value:key}]}); }
+    const ck=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']); const memo={};
+    const sur=async id=>{ id=str(id); if(!id) return ''; if(memo[id]) return memo[id]; const sg=new Uint8Array(await crypto.subtle.sign('HMAC',ck,new TextEncoder().encode(id))); return memo[id]='E'+[...sg.slice(0,5)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase(); };
+    for(const e of pay.employees) e['الرقم الوظيفي']=await sur(e['الرقم الوظيفي']);
+    for(const r of pay.runRows) r['الرقم الوظيفي']=await sur(r['الرقم الوظيفي']);
     await api('/rest/v1/payroll_runs?month=neq.__none__',{method:'DELETE'}); await api('/rest/v1/payroll_employees?emp_no=neq.__none__',{method:'DELETE'}); await api('/rest/v1/emp_directory?emp_no=neq.__none__',{method:'DELETE'});
     for(const part of chunk(pay.employees,300)){ await api('/rest/v1/payroll_employees',{method:'POST',headers:{'Prefer':'return=minimal'},json:part.map(e=>({emp_no:str(e['الرقم الوظيفي']),project_code:str(e['كود المشروع'])||null,data:pick(e,EMP_KEEP)}))});
       await api('/rest/v1/emp_directory',{method:'POST',headers:{'Prefer':'return=minimal'},json:part.map(e=>({emp_no:str(e['الرقم الوظيفي']),project_code:str(e['كود المشروع'])||null,name:str(e['اسم الموظف']),job:str(e['المهنة'])}))}); }
@@ -1636,11 +1721,11 @@ function setPassScreen(h){
   o.classList.remove('hidden');
   document.getElementById('cloudSet').onsubmit = async e => { e.preventDefault(); const m=document.getElementById('cMsg'); const p1=document.getElementById('cP1').value, p2=document.getElementById('cP2').value;
     if(p1!==p2){ m.className='warn'; m.textContent='كلمتين السر مش زي بعض.'; return; }
-    m.className='info'; m.textContent='جاري الحفظ...';
+    const btn=e.target.querySelector('button'); if(btn.disabled) return; btn.disabled=true; m.className='info'; m.textContent='جاري الحفظ...';
     try{ const r=await fetch(base+'/auth/v1/user',{method:'PUT',headers:{'apikey':C.key,'Authorization':'Bearer '+h.access_token,'Content-Type':'application/json'},body:JSON.stringify({password:p1})}); const j=await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error(j.msg||j.error_description||j.message||('خطأ '+r.status));
+      if(!r.ok&&j.error_code!=='same_password') throw new Error(j.msg||j.error_description||j.message||('خطأ '+r.status));
       saveSess({access_token:h.access_token, refresh_token:h.refresh_token, expires_at:Date.now()+(+h.expires_in||3600)*1000, email:(j.email||'')}); history.replaceState(null,'',location.pathname+location.search); await start(); }
-    catch(err){ m.className='warn'; m.textContent=err.message; } };
+    catch(err){ m.className='warn'; m.textContent=err.message; e.target.querySelector('button').disabled=false; } };
 }
 window.cloudForgot = async function(){ const em=(document.getElementById('cEmail')||{}).value; const m=document.getElementById('cMsg'); if(!em){ m.className='warn'; m.textContent='اكتب إيميلك الأول.'; return; }
   try{ await fetch(base+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{'apikey':C.key,'Content-Type':'application/json'},body:JSON.stringify({email:em.trim()})}); m.className='info'; m.textContent='لو الإيميل متسجل، هيوصلك رابط تغيّر بيه كلمة السر.'; }
