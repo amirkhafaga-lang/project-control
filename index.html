@@ -1342,11 +1342,207 @@ function rbSupplies(d,Is){ const S=st.db.supplies; if(!S.length) return '<div cl
   Is.forEach(I=>{ const L=S.filter(r=>str(r['كود المشروع'])===I.c); if(!L.length) return; const ex=execQty(I.c,d); const g={}; L.forEach(r=>{ const k=str(r['رقم البند']); const o=g[k]=g[k]||{it:k,desc:str(r['الوصف']),u:str(r['الوحدة']),q:0}; o.q+=num(r['الكمية الموردة']); });
     const rows=Object.values(g); h+='<div class="sec"><h3>'+esc(I.name)+'</h3><div class="bd"><table class="t"><thead><tr><th>البند</th><th>المادة</th><th>الوحدة</th><th>الكمية الموردة</th><th>المنفذ في الموقع</th><th>نسبة الاستهلاك</th><th>الرصيد</th></tr></thead><tbody>'+rows.map(o=>{ const e=ex[o.it]||0; return '<tr><td>'+esc(o.it)+'</td><td>'+esc(o.desc.slice(0,45))+'</td><td>'+esc(o.u)+'</td><td class="n">'+fmt(o.q,2)+'</td><td class="n">'+fmt(e,2)+'</td><td>'+rbBar(o.q?e/o.q:0,e>o.q?'#c9463c':'#0e7c86')+'</td><td class="n">'+fmt(o.q-e,2)+'</td></tr>'; }).join('')+'</tbody></table></div></div>'; });
   return h; }
+// ---------- العرض التنفيذي للمشاريع (شرائح 16:9) ----------
+// مصدر الأرقام: نفس دوال لوحة المتابعة (rbInfo و certFin و rbCostRep و qtyAlerts)، ولقطة واحدة بتاريخ التقرير
+const DK={ i:0, play:false, t:null, dur:10, mode:'quick', loop:false, codes:null, photos:false, snap:null, slides:[], refreshT:null, idleT:null };
+const DK_RM=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DK_COMPANY='شركة إثمار التشييد والبناء للمقاولات';
+function dkD(x){ const m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?'<bdi dir="ltr">'+m[3]+'/'+m[2]+'/'+m[1]+'</bdi>':esc(x||''); }
+function dkName(I){ return RB_SHORT[I.c]||I.name||I.c; }
+function dkProjects(d){ const BP=userList('مشاريع اللوحة');
+  return st.db.projects.filter(p=>{ const c=str(p['كود المشروع']); return !isDemo(c)&&(BP.length?BP.includes(c):canSee(c)); }).map(p=>rbInfo(str(p['كود المشروع']),d)).filter(I=>I.cv||I.P.ev); }
+function dkAlerts(I,d){ const A=[]; const nm=dkName(I);
+  if(I.st0==='r') A.push({lv:'r',t:'متأخر عن نهاية العقد بـ '+I.late+' يوم'+(I.pen?'، والغرامات المخصومة '+fmt(I.pen)+' ريال':'')});
+  if(I.wdone) A.push({lv:'a',t:'انتهت الأعمال ولم يُقفل المشروع بعد'+(I.pen?'، وعليه غرامات '+fmt(I.pen)+' ريال':'')});
+  if(I.st0==='a'&&!I.wdone) A.push({lv:'a',t:'المنفذ '+rbPct(I.P.executed)+' مقابل مخطط '+rbPct(I.P.planned)+' (مؤشر الأداء '+fmt(I.spi,2)+')'});
+  if(!I.done&&I.unb>500000) A.push({lv:'b',t:'أعمال منفذة لم تدخل في مستخلص بقيمة '+fmt(I.unb)+' ريال'});
+  let q=[]; try{ q=qtyAlerts(I.c,d).filter(a=>a.over); }catch(e){} if(q.length) A.push({lv:'a',t:q.length+' بند تجاوز الكمية المعتمدة (أكبرها البند '+q[0].it+' بنسبة '+fmt(q[0].pct*100,0)+'%)'});
+  if(I.dpr&&str(I.dpr['العوائق'])) A.push({lv:'b',t:'عوائق في آخر تقرير يومي ('+str(I.dpr['تاريخ البيانات']).slice(0,10)+'): '+str(I.dpr['العوائق']).slice(0,160)});
+  return A.map(a=>Object.assign(a,{c:I.c,nm})); }
+function dkSnapshot(d,codes){ const CR=rbCostRep(); const all=dkProjects(d); const Is=codes?all.filter(I=>codes.includes(I.c)):all;
+  const S={d,all,Is,CR,at:new Date().toISOString()}; const sum=f=>Is.reduce((t,I)=>t+(f(I)||0),0);
+  S.tcv=sum(I=>I.cv); S.tev=sum(I=>I.P.ev); S.tct=sum(I=>I.cert); S.tok=sum(I=>I.certOk); S.tpd=sum(I=>I.paid); S.tpen=sum(I=>I.pen);
+  S.tub=Is.reduce((t,I)=>t+Math.max(0,I.unb),0); S.texp=Is.reduce((t,I)=>t+(CR[I.c]?CR[I.c].total:0),0);
+  S.plan=I=>I.done?1:(I.P.planned!=null?I.P.planned:I.P.elapsed); S.planTime=I=>!I.done&&I.P.planned==null;
+  const wsum=Is.reduce((t,I)=>t+(I.cv||0),0); S.wAct=wsum?Is.reduce((t,I)=>t+(I.P.executed||0)*(I.cv||0),0)/wsum:null; S.wPlan=wsum?Is.reduce((t,I)=>t+(S.plan(I)||0)*(I.cv||0),0)/wsum:null;
+  S.active=Is.filter(I=>!I.done); S.late=Is.filter(I=>I.st0==='r'); S.behind=Is.filter(I=>I.st0==='a'); S.done=Is.filter(I=>I.done); S.ok=Is.filter(I=>I.st0==='g');
+  S.alerts=[]; Is.forEach(I=>dkAlerts(I,d).forEach(a=>S.alerts.push(a))); const rk={r:0,a:1,b:2}; S.alerts.sort((a,b)=>rk[a.lv]-rk[b.lv]);
+  const dates=[]; Is.forEach(I=>{ [I.exLast,I.F.certTo,CR[I.c]&&CR[I.c].to,I.dpr&&str(I.dpr['تاريخ البيانات']).slice(0,10)].forEach(x=>{ if(x) dates.push(String(x).slice(0,10)); }); });
+  dates.sort(); S.lastData=dates.length?dates[dates.length-1]:'';
+  S.missCost=Is.filter(I=>!CR[I.c]).map(dkName); S.missCert=Is.filter(I=>!I.cert&&!I.done).map(dkName);
+  return S; }
+// ---------- بناء الشرائح ----------
+function dkNum(v,suffix,dec){ return v==null||!isFinite(v)?'<span class="dk-na">غير متوفر</span>':'<span class="dk-n" data-n="'+v+'" data-dec="'+(dec||0)+'">'+fmt(v,dec||0)+'</span>'+(suffix?'<small>'+suffix+'</small>':''); }
+function dkPct(v,dec){ return v==null||!isFinite(v)?'<span class="dk-na">غير متوفر</span>':'<span class="dk-n" data-n="'+(v*100)+'" data-dec="'+(dec==null?1:dec)+'">'+fmt(v*100,dec==null?1:dec)+'</span><small>%</small>'; }
+function dkMil(v){ return v==null?'<span class="dk-na">غير متوفر</span>':'<span class="dk-n" data-n="'+(v/1e6)+'" data-dec="2">'+fmt(v/1e6,2)+'</span><small>مليون ريال</small>'; }
+function dkHead(S,t,sub){ return '<div class="dk-hd"><div><div class="dk-t">'+esc(t)+'</div>'+(sub?'<div class="dk-st">'+esc(sub)+'</div>':'')+'</div><div class="dk-brand"><b>إثمار</b><span>حتى '+dkD(S.d)+'</span></div></div>'; }
+function dkBar(w,col,lbl){ return '<div class="dk-bar"><i data-w="'+Math.max(0,Math.min(100,(w||0)*100))+'" style="background:'+col+'"></i>'+(lbl?'<em>'+lbl+'</em>':'')+'</div>'; }
+function dkRing(v,col,lbl){ const r=70,C=2*Math.PI*r,p=v==null?0:Math.max(0,Math.min(1,v)); return '<div class="dk-ring"><svg viewBox="0 0 180 180"><circle cx="90" cy="90" r="'+r+'" stroke="#e3eaf1" stroke-width="18" fill="none"/><circle class="dk-arc" cx="90" cy="90" r="'+r+'" stroke="'+col+'" stroke-width="18" fill="none" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'" data-off="'+(C*(1-p))+'" transform="rotate(-90 90 90)"/></svg><div class="dk-rv">'+dkPct(v)+'</div><div class="dk-rl">'+esc(lbl)+'</div></div>'; }
+function dkSlides(S){ const out=[]; const Is=S.Is;
+  // 1) الغلاف
+  out.push({k:'cover',h:'<div class="dk-cover"><div class="dk-logo">إثمار</div><div class="dk-co">'+DK_COMPANY+'</div><div class="dk-ct">العرض التنفيذي للمشاريع</div><div class="dk-cs">تقرير حتى '+dkD(S.d)+'</div><div class="dk-cn"><div><b>'+dkNum(Is.length)+'</b><span>مشروعًا في العرض</span></div><div><b>'+dkMil(S.tcv)+'</b><span>إجمالي قيمة العقود بدون ضريبة</span></div></div></div>'});
+  // 2) ملخص الإدارة
+  out.push({k:'summary',h:dkHead(S,'ملخص الإدارة','كل المبالغ بدون ضريبة القيمة المضافة')+'<div class="dk-kp4"><div class="dk-kp"><span>إجمالي قيمة العقود</span><b>'+dkMil(S.tcv)+'</b></div><div class="dk-kp"><span>قيمة الأعمال المنفذة</span><b>'+dkMil(S.tev)+'</b><em>'+rbPct(S.tcv?S.tev/S.tcv:null)+' من قيمة العقود</em></div><div class="dk-kp"><span>نسبة الإنجاز الفعلية</span><b>'+dkPct(S.wAct)+'</b><em>مرجّحة بقيمة العقود</em></div><div class="dk-kp"><span>نسبة الإنجاز المخططة</span><b>'+dkPct(S.wPlan)+'</b><em>من الجداول الزمنية أو المدة عند عدم وجود جدول</em></div></div>'+
+    '<div class="dk-st4"><div class="dk-sc b"><b>'+dkNum(S.active.length)+'</b><span>جارية</span></div><div class="dk-sc g"><b>'+dkNum(S.ok.length)+'</b><span>في الموعد</span></div><div class="dk-sc a"><b>'+dkNum(S.behind.length)+'</b><span>متأخرة عن المخطط أو بانتظار الإقفال</span></div><div class="dk-sc r"><b>'+dkNum(S.late.length)+'</b><span>متأخرة عن نهاية العقد</span></div><div class="dk-sc x"><b>'+dkNum(S.done.length)+'</b><span>مكتملة ومسلّمة</span></div></div>'});
+  // 3) الأداء الزمني
+  const T=Is.slice().sort((a,b)=>((a.P.executed||0)-(S.plan(a)||0))-((b.P.executed||0)-(S.plan(b)||0)));
+  out.push({k:'time',h:dkHead(S,'الأداء الزمني','المخطط مقابل الفعلي لكل مشروع، مرتبة من الأكثر تأخرًا')+'<div class="dk-lg"><span><i style="background:#c3d1de"></i>المخطط</span><span><i style="background:#0e7c86"></i>الفعلي</span><span>الفرق بالنقاط المئوية</span></div><div class="dk-tm">'+
+    T.map(I=>{ const pl=S.plan(I), ex=I.P.executed, gap=(ex!=null&&pl!=null)?(ex-pl)*100:null, col=RB_STC[I.st0==='x'?'b':I.st0];
+      return '<div class="dk-tr"><div class="dk-tn">'+esc(dkName(I))+'</div><div class="dk-tb">'+dkBar(pl,'#c3d1de',rbPct(pl,0)+(S.planTime(I)?' زمني':''))+dkBar(ex,col,rbPct(ex,1))+'</div><div class="dk-tg '+(gap==null?'':gap<-0.5?'neg':'pos')+'">'+(gap==null?'غير متوفر':'<bdi dir="ltr">'+(gap>0?'+':'')+fmt(gap,1)+'</bdi>')+'</div></div>'; }).join('')+'</div>'});
+  // 4) الأداء المالي
+  const fr=(l,v,col)=>'<div class="dk-fr"><div class="dk-ft"><span>'+l+'</span><b>'+dkMil(v)+'</b></div>'+dkBar(S.tcv?v/S.tcv:0,col,rbPct(S.tcv?v/S.tcv:null,0))+'</div>';
+  const certTo=Is.map(I=>I.F.certTo).filter(Boolean).sort(), crTo=Is.map(I=>S.CR[I.c]&&S.CR[I.c].to).filter(Boolean).sort();
+  out.push({k:'finance',h:dkHead(S,'الأداء المالي','من العقد إلى التحصيل · بدون ضريبة')+'<div class="dk-fin"><div class="dk-fun">'+fr('قيمة العقود',S.tcv,'#0f2b46')+fr('الأعمال المنفذة',S.tev,'#0e7c86')+fr('المستخلصات المقدمة',S.tct,'#5b8fd1')+fr('منها المعتمد',S.tok,'#2f6fb0')+fr('المصروف من المستخلصات',S.tpd,'#1a9e5f')+'</div>'+
+    '<div class="dk-fk"><div class="dk-kp"><span>أعمال منفذة لم تدخل في مستخلص</span><b>'+dkMil(S.tub)+'</b></div><div class="dk-kp"><span>المصروفات التشغيلية (ملف التكلفة)</span><b>'+(S.texp?dkMil(S.texp):'<span class="dk-na">غير متوفر</span>')+'</b></div><div class="dk-kp"><span>الغرامات والخصومات في المستخلصات</span><b>'+dkNum(S.tpen,'ريال')+'</b></div></div></div>'+
+    '<div class="dk-note">تاريخ البيانات: آخر مستخلص '+(certTo.length?dkD(certTo[0])+' إلى '+dkD(certTo[certTo.length-1]):'غير متوفر')+' · ملف التكلفة '+(crTo.length?dkD(crTo[0])+' إلى '+dkD(crTo[crTo.length-1]):'غير متوفر')+(S.missCost.length?' · بدون ملف تكلفة: '+esc(S.missCost.join('، ')):'')+(S.missCert.length?' · بدون مستخلصات مسجلة: '+esc(S.missCert.join('، ')):'')+'</div>'});
+  // 5) شريحة لكل مشروع (العرض التفصيلي وشاشة المكتب)
+  if(DK.mode!=='quick') Is.forEach(I=>{ const A=dkAlerts(I,S.d); const col=RB_STC[I.st0==='x'?'b':I.st0]; const mgr=str(I.p['مدير المشروع']);
+    out.push({k:'p:'+I.c,c:I.c,h:dkHead(S,I.name||dkName(I),I.c+(str(I.p['العميل / المالك'])?' · '+str(I.p['العميل / المالك']):''))+'<div class="dk-pj"><div class="dk-pl"><div class="dk-chip" style="background:'+col+'">'+esc(I.stl)+'</div>'+'<div class="dk-rings">'+dkRing(S.plan(I),'#9fb3c8',S.planTime(I)?'المخطط (حسب المدة)':'المخطط')+dkRing(I.P.executed,col,'الفعلي')+'</div>'+
+      '<div class="dk-pf"><div><span>مدير المشروع</span><b>'+(mgr?esc(mgr):'<span class="dk-na">غير متوفر</span>')+'</b></div><div><span>قيمة العقد</span><b>'+dkNum(I.cv,'ريال')+'</b></div><div><span>المنفذ</span><b>'+dkNum(I.P.ev,'ريال')+'</b></div><div><span>البداية</span><b>'+(I.s?dkD(I.s):'<span class="dk-na">غير متوفر</span>')+'</b></div><div><span>النهاية</span><b>'+(I.e?dkD(I.e):'<span class="dk-na">غير متوفر</span>')+'</b></div><div><span>المستخلص المقدم</span><b>'+dkNum(I.cert,'ريال')+'</b><em>منه معتمد '+fmt(I.certOk||0)+'</em></div></div></div>'+
+      '<div class="dk-pr"><div class="dk-sh">أهم التنبيهات والإجراءات</div>'+(A.length?A.slice(0,5).map(a=>'<div class="dk-al '+a.lv+'"><i></i><span>'+esc(a.t)+'</span></div>').join(''):'<div class="dk-al g"><i></i><span>لا توجد تنبيهات مسجلة</span></div>')+
+      (I.dpr&&str(I.dpr['الإجراءات التصحيحية'])?'<div class="dk-act"><b>الإجراء التصحيحي المسجل:</b> '+esc(str(I.dpr['الإجراءات التصحيحية']).slice(0,220))+'</div>':'')+(DK.photos?'<div class="dk-ph" data-ph="'+esc(I.c)+'"></div>':'')+'</div></div>'}); });
+  // 6) المخاطر والقرارات
+  const R=Is.filter(I=>I.st0==='r'||I.st0==='a').sort((a,b)=>(a.st0==='r'?0:1)-(b.st0==='r'?0:1)||(b.late||0)-(a.late||0));
+  out.push({k:'risks',h:dkHead(S,'المخاطر والقرارات','المشاريع التي تحتاج تدخل الإدارة')+(R.length?'<table class="dk-tab"><colgroup><col style="width:15%"><col style="width:15%"><col style="width:31%"><col style="width:20%"><col style="width:11%"><col style="width:8%"></colgroup><thead><tr><th>المشروع</th><th>الحالة</th><th>سبب التأخير المسجل</th><th>الإجراء التصحيحي</th><th>المسؤول</th><th>موعد المتابعة</th></tr></thead><tbody>'+
+    R.slice(0,7).map(I=>{ const A=dkAlerts(I,S.d); const why=(I.dpr&&str(I.dpr['العوائق']))||(A[0]&&A[0].t)||''; const act=I.dpr&&str(I.dpr['الإجراءات التصحيحية']); const mgr=str(I.p['مدير المشروع']);
+      return '<tr><td><b>'+esc(dkName(I))+'</b></td><td><span class="dk-dot" style="background:'+RB_STC[I.st0]+'"></span>'+esc(I.stl)+'</td><td>'+(why?esc(why.length>120?why.slice(0,118)+'…':why):'<span class="dk-na">غير متوفر</span>')+'</td><td>'+(act?esc(act.length>90?act.slice(0,88)+'…':act):'<span class="dk-na">غير متوفر</span>')+'</td><td>'+(mgr?esc(mgr):'<span class="dk-na">غير متوفر</span>')+'</td><td><span class="dk-na">غير متوفر</span></td></tr>'; }).join('')+'</tbody></table>':'<div class="dk-empty">لا توجد مشاريع متأخرة في البيانات حتى هذا التاريخ.</div>')});
+  // 7) الختامية
+  const pri=S.alerts.slice(0,4); const dec=[]; S.late.forEach(I=>dec.push('اعتماد خطة استدراك أو طلب تمديد لمشروع '+dkName(I)+' (متأخر '+I.late+' يوم)'));
+  Is.filter(I=>I.wdone).forEach(I=>dec.push('إقفال مشروع '+dkName(I)+' وتسوية الغرامات'+(I.pen?' ('+fmt(I.pen)+' ريال)':'')));
+  Is.filter(I=>!I.done&&I.unb>500000).sort((a,b)=>b.unb-a.unb).slice(0,2).forEach(I=>dec.push('تسريع تقديم مستخلص '+dkName(I)+' للأعمال غير المفوترة ('+rbM(I.unb)+' ريال)'));
+  out.push({k:'close',h:dkHead(S,'الأولويات والقرارات المطلوبة','')+'<div class="dk-cl"><div><div class="dk-sh">أهم الأولويات</div>'+(pri.length?pri.map(a=>'<div class="dk-al '+a.lv+'"><i></i><span><b>'+esc(a.nm)+':</b> '+esc(a.t)+'</span></div>').join(''):'<div class="dk-al g"><i></i><span>لا توجد تنبيهات مسجلة</span></div>')+'</div>'+
+    '<div><div class="dk-sh">قرارات مطلوبة من الإدارة <small>(مقترحة من البيانات)</small></div>'+(dec.length?dec.slice(0,5).map(t=>'<div class="dk-dc">'+esc(t)+'</div>').join(''):'<div class="dk-dc">لا توجد قرارات مقترحة من البيانات.</div>')+'</div></div>'+
+    '<div class="dk-foot">تاريخ التقرير '+dkD(S.d)+' · آخر بيانات مسجلة '+(S.lastData?dkD(S.lastData):'غير متوفر')+' · '+DK_COMPANY+'</div>'});
+  return out; }
+// ---------- العرض والتحكم ----------
+const DK_CSS=`#dk{position:fixed;inset:0;background:#0b1e31;z-index:9999;display:flex;flex-direction:column;direction:rtl;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+#dk .dk-vp{flex:1;position:relative;overflow:hidden}#dk .dk-stage{position:absolute;top:50%;left:50%;width:1920px;height:1080px;transform-origin:center center}
+.dk-slide{position:absolute;inset:0;background:#f4f7fa;color:#0f2b46;padding:70px 90px;box-sizing:border-box;display:flex;flex-direction:column;opacity:0;transform:translateX(-40px);transition:opacity .6s ease,transform .6s ease}
+.dk-slide.on{opacity:1;transform:none}.dk-slide.out{opacity:0;transform:translateX(40px)}
+.dk-hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:4px solid #0e7c86;padding-bottom:22px;margin-bottom:40px}.dk-t{font-size:62px;font-weight:700}.dk-st{font-size:28px;color:#5f7386;margin-top:6px}
+.dk-brand{text-align:left;display:flex;flex-direction:column;align-items:flex-end}.dk-brand b{font-size:40px;color:#0e7c86}.dk-brand>span{font-size:24px;color:#5f7386}
+.dk-n{font-variant-numeric:tabular-nums}.dk-slide small{font-size:.45em;font-weight:500;margin-right:10px;color:#5f7386}.dk-na{color:#9aa7b6;font-weight:500;font-size:.6em}
+.dk-cover{flex:1;background:linear-gradient(135deg,#0f2b46,#16395c 60%,#0e7c86);margin:-70px -90px;padding:120px 140px;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.dk-logo{font-size:96px;font-weight:800;letter-spacing:2px;color:#7ee0e6}.dk-co{font-size:40px;opacity:.9;margin-top:10px}.dk-ct{font-size:104px;font-weight:800;margin-top:60px}.dk-cs{font-size:40px;opacity:.85;margin-top:16px}
+.dk-cn{display:flex;gap:120px;margin-top:90px}.dk-cn div{display:flex;flex-direction:column}.dk-cn b{font-size:80px}.dk-cn small{color:#cfe3f0}.dk-cn div>span{font-size:30px;opacity:.85}
+.dk-kp4{display:grid;grid-template-columns:repeat(4,1fr);gap:34px}.dk-kp{background:#fff;border-radius:22px;padding:34px 36px;box-shadow:0 2px 8px rgba(15,43,70,.08);display:flex;flex-direction:column;gap:10px}.dk-kp>span{font-size:28px;color:#5f7386}.dk-kp b{font-size:58px;line-height:1.1;white-space:nowrap}.dk-kp em{font-style:normal;font-size:24px;color:#5f7386}
+.dk-st4{display:grid;grid-template-columns:repeat(5,1fr);gap:28px;margin-top:50px}.dk-sc{border-radius:22px;padding:34px;color:#fff;display:flex;flex-direction:column;gap:8px}.dk-sc b{font-size:96px;line-height:1}.dk-sc>span{font-size:28px;opacity:.95}
+.dk-sc.b{background:#2f6fb0}.dk-sc.g{background:#1a9e5f}.dk-sc.a{background:#c9821b}.dk-sc.r{background:#c9463c}.dk-sc.x{background:#5f7386}
+.dk-lg{display:flex;gap:40px;font-size:26px;color:#5f7386;margin-bottom:20px}.dk-lg i{display:inline-block;width:26px;height:16px;border-radius:4px;margin-left:10px;vertical-align:middle}
+.dk-tm{display:flex;flex-direction:column;gap:22px}.dk-tr{display:grid;grid-template-columns:420px 1fr 200px;align-items:center;gap:30px}.dk-tn{font-size:32px;font-weight:600}.dk-tb{display:flex;flex-direction:column;gap:8px}
+.dk-bar{position:relative;height:34px;background:#e3eaf1;border-radius:8px;overflow:hidden}.dk-bar i{position:absolute;top:0;bottom:0;right:0;width:0;border-radius:8px;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}.dk-bar em{position:absolute;left:8px;top:4px;line-height:26px;font-style:normal;font-size:21px;font-weight:600;color:#0f2b46;background:rgba(255,255,255,.88);padding:0 8px;border-radius:6px}
+.dk-tg{font-size:38px;font-weight:700;text-align:center}.dk-tg.neg{color:#c9463c}.dk-tg.pos{color:#1a9e5f}
+.dk-fin{display:grid;grid-template-columns:1.35fr 1fr;gap:50px}.dk-fun{display:flex;flex-direction:column;gap:26px}.dk-ft{display:flex;justify-content:space-between;align-items:baseline;font-size:30px;margin-bottom:8px}.dk-ft b{font-size:44px}.dk-fk{display:flex;flex-direction:column;gap:26px}.dk-fk .dk-kp b{font-size:56px}
+.dk-note{margin-top:auto;font-size:22px;color:#5f7386;border-top:2px solid #dfe6ee;padding-top:16px}
+.dk-pj{display:grid;grid-template-columns:1.1fr 1fr;gap:50px;flex:1}.dk-chip{display:inline-block;color:#fff;font-size:30px;font-weight:700;border-radius:40px;padding:10px 30px;align-self:flex-start}
+.dk-pl{display:flex;flex-direction:column;gap:28px}.dk-pf{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 22px}.dk-pf div{display:flex;flex-direction:column;background:#fff;border-radius:16px;padding:18px 24px}.dk-pf div>span{font-size:24px;color:#5f7386}.dk-pf b{font-size:32px;white-space:nowrap}.dk-pf em{font-style:normal;font-size:22px;color:#5f7386}
+.dk-rings{display:flex;gap:50px;align-items:center}.dk-ring{position:relative;width:220px;text-align:center}.dk-ring svg{width:220px;height:220px}.dk-arc{transition:stroke-dashoffset 1.4s cubic-bezier(.2,.7,.2,1)}.dk-rv{position:absolute;top:72px;left:0;right:0;font-size:46px;font-weight:700}.dk-rl{font-size:26px;color:#5f7386}
+.dk-pr{display:flex;flex-direction:column;gap:16px}.dk-sh{font-size:34px;font-weight:700;margin-bottom:8px}.dk-sh small{font-size:22px}
+.dk-al{display:flex;gap:16px;align-items:flex-start;background:#fff;border-radius:14px;padding:18px 22px;font-size:28px;line-height:1.4}.dk-al i{flex:0 0 18px;height:18px;border-radius:50%;margin-top:10px}.dk-al.r i{background:#c9463c}.dk-al.a i{background:#c9821b}.dk-al.b i{background:#2f6fb0}.dk-al.g i{background:#1a9e5f}
+.dk-act{font-size:26px;background:#e8f1fb;border-radius:14px;padding:16px 22px}.dk-ph{display:flex;gap:16px}.dk-ph img{height:200px;border-radius:12px;object-fit:cover}
+.dk-tab{width:100%;border-collapse:collapse;font-size:24px;table-layout:fixed}.dk-tab th{background:#0f2b46;color:#fff;padding:16px;text-align:right;white-space:normal}.dk-tab td{background:#fff;padding:16px;border-bottom:2px solid #eef2f6;vertical-align:top;white-space:normal;overflow-wrap:anywhere;line-height:1.35}.dk-dot{display:inline-block;width:16px;height:16px;border-radius:50%;margin-left:10px}
+.dk-empty{font-size:40px;color:#5f7386;text-align:center;margin-top:160px}.dk-cl{display:grid;grid-template-columns:1fr 1fr;gap:50px;flex:1}.dk-dc{background:#fff;border-right:8px solid #0e7c86;border-radius:12px;padding:20px 24px;font-size:28px;margin-bottom:16px}
+.dk-foot{font-size:24px;color:#5f7386;border-top:2px solid #dfe6ee;padding-top:16px}
+#dk .dk-bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 10px;background:#0f2b46;color:#fff;font-size:13px;transition:opacity .4s}#dk .dk-bar2.hide{opacity:0}
+#dk .dk-bar2 button,#dk .dk-bar2 select,#dk .dk-bar2 input{font-family:inherit;font-size:13px;border:1px solid #3c5d7f;background:#16395c;color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}#dk .dk-bar2 input{width:52px}#dk .dk-bar2 label{display:flex;gap:4px;align-items:center}
+#dk .dk-cnt{min-width:70px;text-align:center;font-variant-numeric:tabular-nums}#dk .dk-pick{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);background:#fff;color:#0f2b46;border-radius:10px;padding:14px 18px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-height:60vh;overflow:auto;z-index:2;font-size:14px}#dk .dk-pick label{display:block;padding:4px 0}
+#dk .dk-msg{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;color:#0f2b46;border-radius:8px;padding:8px 16px;font-size:14px;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+@media (prefers-reduced-motion: reduce){.dk-slide,.dk-bar i,.dk-arc{transition:none!important}}
+#dkPrint{display:none}
+@media print{body.dk-printing>*:not(#dkPrint){display:none!important}body.dk-printing #dkPrint{display:block}#dkPrint .dk-slide,#dkPrint .dk-slide *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#dkPrint .dk-slide{position:relative;opacity:1;transform:none;width:1920px;height:1080px;page-break-after:always;break-after:page;zoom:.5}@page{size:960px 540px;margin:0}}`;
+function dkCssOnce(){ if(document.getElementById('dkCss')) return; const s=document.createElement('style'); s.id='dkCss'; s.textContent=DK_CSS; document.head.appendChild(s); }
+function openDeck(){ if(!st.db) return; dkCssOnce(); closeDeck(true); const d=st.ui.pfDate||today(); DK.i=0; DK.snap=dkSnapshot(d,DK.codes); DK.slides=dkSlides(DK.snap);
+  const el=document.createElement('div'); el.id='dk'; el.innerHTML='<div class="dk-vp"><div class="dk-stage" id="dkStage"></div></div><div class="dk-bar2" id="dkBar">'+
+    '<button data-a="prev" title="السابق (السهم الأيمن)">▶ السابق</button><button data-a="play" id="dkPlay">⏵ تشغيل</button><button data-a="next" title="التالي (السهم الأيسر)">التالي ◀</button><span class="dk-cnt" id="dkCnt"></span>'+
+    '<label>المدة <input type="number" min="3" max="120" id="dkDur" value="'+DK.dur+'"> ث</label><label>الوضع <select id="dkMode"><option value="quick">عرض سريع</option><option value="detailed">عرض تفصيلي</option><option value="office">شاشة المكتب</option></select></label>'+
+    '<label><input type="checkbox" id="dkLoop"'+(DK.loop?' checked':'')+'> تكرار</label><label><input type="checkbox" id="dkPh"'+(DK.photos?' checked':'')+'> صور الموقع</label><button data-a="pick">المشاريع</button><button data-a="fs">⛶ ملء الشاشة</button><button data-a="pdf">⬇ تصدير PDF</button><button data-a="mp4">⬇ تصدير فيديو MP4</button><button data-a="pptx">⬇ PowerPoint</button><button data-a="close">✕ خروج</button></div>';
+  document.body.appendChild(el); document.getElementById('dkMode').value=DK.mode;
+  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>dkAction(b.dataset.a));
+  document.getElementById('dkDur').onchange=e=>{ DK.dur=Math.max(3,Math.min(120,+e.target.value||10)); e.target.value=DK.dur; if(DK.play) dkTimer(); };
+  document.getElementById('dkMode').onchange=e=>{ DK.mode=e.target.value; if(DK.mode==='office'){ DK.loop=true; document.getElementById('dkLoop').checked=true; } dkRebuild(); if(DK.mode==='office'&&!DK.play) dkAction('play'); };
+  document.getElementById('dkLoop').onchange=e=>{ DK.loop=e.target.checked; };
+  document.getElementById('dkPh').onchange=e=>{ DK.photos=e.target.checked; dkRebuild(); };
+  document.addEventListener('keydown',dkKey); window.addEventListener('resize',dkFit); el.addEventListener('mousemove',dkIdle); el.addEventListener('touchstart',dkIdle,{passive:true});
+  let sx=null; el.querySelector('.dk-vp').addEventListener('touchstart',e=>{ sx=e.touches[0].clientX; },{passive:true}); el.querySelector('.dk-vp').addEventListener('touchend',e=>{ if(sx==null) return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>50) dkGo(dx>0?1:-1); sx=null; });
+  dkFit(); dkShow(0); }
+function closeDeck(silent){ const el=document.getElementById('dk'); clearTimeout(DK.t); clearInterval(DK.refreshT); clearTimeout(DK.idleT); DK.play=false; document.removeEventListener('keydown',dkKey); window.removeEventListener('resize',dkFit);
+  if(document.fullscreenElement&&!silent) document.exitFullscreen().catch(()=>{}); if(el) el.remove(); }
+function dkFit(){ const vp=document.querySelector('#dk .dk-vp'), sg=document.getElementById('dkStage'); if(!vp||!sg) return; const s=Math.min(vp.clientWidth/1920,vp.clientHeight/1080); sg.style.transform='translate(-50%,-50%) scale('+s+')'; }
+function dkRebuild(){ const keep=DK.slides[DK.i]&&DK.slides[DK.i].k; DK.snap=dkSnapshot(DK.snap?DK.snap.d:(st.ui.pfDate||today()),DK.codes); DK.slides=dkSlides(DK.snap); let j=DK.slides.findIndex(s=>s.k===keep); dkShow(j<0?0:j,true); }
+function dkAnimate(el){ const rm=DK_RM(); el.querySelectorAll('.dk-bar i').forEach(i=>{ const w=i.dataset.w+'%'; if(rm) i.style.width=w; else requestAnimationFrame(()=>requestAnimationFrame(()=>{ i.style.width=w; })); });
+  el.querySelectorAll('.dk-arc').forEach(a=>{ const o=a.dataset.off; if(rm) a.style.strokeDashoffset=o; else requestAnimationFrame(()=>requestAnimationFrame(()=>{ a.style.strokeDashoffset=o; })); });
+  if(rm) return; el.querySelectorAll('.dk-n').forEach(n=>{ const v=+n.dataset.n, dec=+n.dataset.dec||0; if(!isFinite(v)) return; const t0=performance.now(), T=900; const step=t=>{ const p=Math.min(1,(t-t0)/T), e=1-Math.pow(1-p,3); n.textContent=fmt(v*e,dec); if(p<1&&document.body.contains(n)) requestAnimationFrame(step); }; requestAnimationFrame(step); }); }
+function dkShow(i,instant){ const sg=document.getElementById('dkStage'); if(!sg) return; DK.i=(i+DK.slides.length)%DK.slides.length; const old=sg.querySelector('.dk-slide.on');
+  const el=document.createElement('div'); el.className='dk-slide'; el.innerHTML=DK.slides[DK.i].h; sg.appendChild(el);
+  if(old){ old.classList.remove('on'); old.classList.add('out'); setTimeout(()=>old.remove(),DK_RM()||instant?0:650); }
+  requestAnimationFrame(()=>{ el.classList.add('on'); dkAnimate(el); }); dkPhotos(el);
+  document.getElementById('dkCnt').textContent=(DK.i+1)+' / '+DK.slides.length; if(DK.play) dkTimer(); }
+function dkTimer(){ clearTimeout(DK.t); DK.t=setTimeout(async()=>{ if(DK.i===DK.slides.length-1&&!DK.loop){ dkAction('play'); return; } if(DK.i===DK.slides.length-1&&DK.mode==='office') await dkRefresh(); dkGo(1); },DK.dur*1000); }
+async function dkRefresh(){ try{ if(window.cloudRefresh&&!st.dirty){ const last=DK.lastFetch||0; if(Date.now()-last>10*60*1000){ DK.lastFetch=Date.now(); await window.cloudRefresh(); } } }catch(e){} const keep=DK.i; DK.snap=dkSnapshot(today(),DK.codes); DK.slides=dkSlides(DK.snap); DK.i=Math.min(keep,DK.slides.length-1); }
+function dkGo(n){ dkShow(DK.i+n); }
+function dkKey(e){ if(!document.getElementById('dk')) return; if(['INPUT','SELECT'].includes((e.target||{}).tagName)) return;
+  if(e.key==='ArrowLeft'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); dkGo(1); } else if(e.key==='ArrowRight'||e.key==='PageUp'){ e.preventDefault(); dkGo(-1); }
+  else if(e.key==='Escape'&&!document.fullscreenElement) closeDeck(); else if(e.key==='f'||e.key==='F') dkAction('fs'); else if(e.key==='p'||e.key==='P') dkAction('play'); else if(e.key==='Home') dkShow(0); else if(e.key==='End') dkShow(DK.slides.length-1); }
+function dkIdle(){ const b=document.getElementById('dkBar'); if(!b) return; b.classList.remove('hide'); clearTimeout(DK.idleT); if(DK.play) DK.idleT=setTimeout(()=>b.classList.add('hide'),3000); }
+function dkMsg(t,ms){ const el=document.getElementById('dk'); if(!el) return; let m=el.querySelector('.dk-msg'); if(!m){ m=document.createElement('div'); m.className='dk-msg'; el.appendChild(m); } m.textContent=t; clearTimeout(m._t); if(ms!==0) m._t=setTimeout(()=>m.remove(),ms||4000); return m; }
+function dkAction(a){ if(a==='prev') dkGo(-1); else if(a==='next') dkGo(1); else if(a==='close') closeDeck();
+  else if(a==='play'){ DK.play=!DK.play; document.getElementById('dkPlay').textContent=DK.play?'⏸ إيقاف مؤقت':'⏵ تشغيل'; if(DK.play){ dkTimer(); dkIdle(); } else { clearTimeout(DK.t); dkIdle(); } }
+  else if(a==='fs'){ const el=document.getElementById('dk'); if(!document.fullscreenElement) (el.requestFullscreen?el.requestFullscreen():Promise.reject()).then(()=>setTimeout(dkFit,100)).catch(()=>dkMsg('المتصفح لم يسمح بملء الشاشة.')); else document.exitFullscreen().then(()=>setTimeout(dkFit,100)); }
+  else if(a==='pick') dkPick(); else if(a==='pdf') dkPdf(); else if(a==='mp4') dkVideo(); else if(a==='pptx') dkPptx(); }
+function dkPick(){ const el=document.getElementById('dk'); let p=el.querySelector('.dk-pick'); if(p){ p.remove(); return; } const all=DK.snap.all; const sel=DK.codes||all.map(I=>I.c);
+  p=document.createElement('div'); p.className='dk-pick'; p.innerHTML='<b>المشاريع في العرض</b>'+all.map(I=>'<label><input type="checkbox" value="'+esc(I.c)+'"'+(sel.includes(I.c)?' checked':'')+'> '+esc(dkName(I))+' <span style="color:#8a99a8">('+esc(I.c)+')</span></label>').join('')+'<div style="margin-top:8px;display:flex;gap:8px"><button class="btn" data-k="all">الكل</button><button class="btn primary" data-k="ok">تطبيق</button></div>';
+  el.appendChild(p); p.querySelector('[data-k="all"]').onclick=()=>p.querySelectorAll('input').forEach(i=>i.checked=true);
+  p.querySelector('[data-k="ok"]').onclick=()=>{ const v=[...p.querySelectorAll('input:checked')].map(i=>i.value); if(!v.length){ dkMsg('اختر مشروعًا واحدًا على الأقل.'); return; } DK.codes=v.length===all.length?null:v; p.remove(); dkRebuild(); }; }
+async function dkPhotos(el){ if(!DK.photos||!window.cloudPhotoUrl) return; const box=el.querySelector('[data-ph]'); if(!box) return; const c=box.dataset.ph;
+  const P=(st.db.photos||[]).filter(r=>str(r['كود المشروع'])===c&&str(r['اسم الملف']).includes('/')&&str(r['التاريخ']).slice(0,10)<=DK.snap.d).sort((a,b)=>String(b['التاريخ']).localeCompare(String(a['التاريخ']))).slice(0,3);
+  if(!P.length){ box.innerHTML='<span class="dk-na" style="font-size:24px">لا توجد صور موقع مرفوعة</span>'; return; }
+  for(const r of P){ try{ const u=await window.cloudPhotoUrl(str(r['اسم الملف'])); if(u){ const im=document.createElement('img'); im.crossOrigin='anonymous'; im.src=u; im.alt=str(r['الوصف']); box.appendChild(im); } }catch(e){} } }
+// ---------- التصدير ----------
+function dkAllSlidesHtml(){ return DK.slides.map(s=>'<div class="dk-slide on">'+s.h+'</div>').join(''); }
+function dkFinalize(root){ root.querySelectorAll('.dk-bar i').forEach(i=>{ i.style.transition='none'; i.style.width=i.dataset.w+'%'; }); root.querySelectorAll('.dk-arc').forEach(a=>{ a.style.transition='none'; a.style.strokeDashoffset=a.dataset.off; }); }
+async function dkPdf(){ const was=DK.play; if(was) dkAction('play'); const msg=dkMsg('جارٍ تجهيز ملف PDF...',0);
+  try{ if(!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'); const {jsPDF}=window.jspdf;
+    const doc=new jsPDF({orientation:'landscape',unit:'px',format:[1920,1080],hotfixes:['px_scaling'],compress:true}); const c2=document.createElement('canvas'); c2.width=1920; c2.height=1080; const cx=c2.getContext('2d');
+    for(let k=0;k<DK.slides.length;k++){ await dkRender(DK.slides[k].h,cx); if(k) doc.addPage([1920,1080],'landscape'); doc.addImage(c2.toDataURL('image/jpeg',0.92),'JPEG',0,0,1920,1080); msg.textContent='جارٍ تجهيز ملف PDF: '+(k+1)+' من '+DK.slides.length; }
+    doc.setProperties({title:'العرض التنفيذي للمشاريع '+DK.snap.d}); doc.save('العرض_التنفيذي_'+DK.snap.d+'.pdf'); msg.textContent='تم تنزيل ملف PDF ('+DK.slides.length+' صفحة).'; setTimeout(()=>msg.remove(),5000);
+  }catch(e){ msg.textContent='تعذّر تجهيز ملف PDF: '+e.message; setTimeout(()=>msg.remove(),8000); } }
+// رسم شريحة على لوحة رسم (canvas) بدقة 1920×1080 من نفس HTML، عبر SVG foreignObject
+let DK_CSS_EMBED=null;
+async function dkInlineImgs(root){ for(const im of root.querySelectorAll('img')){ try{ const b=await (await fetch(im.src,{mode:'cors'})).blob(); im.src=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }); }catch(e){ im.remove(); } } }
+async function dkRender(html,ctx){ const wrap=document.createElement('div'); wrap.innerHTML='<div class="dk-slide on" xmlns="http://www.w3.org/1999/xhtml" style="direction:rtl;font-family:Segoe UI,Tahoma,Arial,sans-serif">'+html+'</div>'; dkFinalize(wrap); await dkInlineImgs(wrap);
+  const xhtml=new XMLSerializer().serializeToString(wrap.firstChild);
+  const css=(DK_CSS_EMBED=DK_CSS_EMBED||DK_CSS.replace(/#dkPrint\{display:none\}[\s\S]*$/,''));
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:1920px;height:1080px;position:relative"><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style>'+xhtml+'</div></foreignObject></svg>';
+  const img=new Image(); img.decoding='sync'; const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('تعذّر رسم الشريحة')); img.src=url; }); ctx.fillStyle='#f4f7fa'; ctx.fillRect(0,0,1920,1080); ctx.drawImage(img,0,0,1920,1080); }
+function dkVideoType(){ const T=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm']; return window.MediaRecorder?T.find(t=>MediaRecorder.isTypeSupported(t)):null; }
+async function dkVideo(){ const type=dkVideoType(); if(!type){ dkMsg('هذا المتصفح لا يدعم تسجيل الفيديو. استخدم Edge أو Chrome على الكمبيوتر.',7000); return; }
+  if(!/mp4/.test(type)&&!confirm('هذا المتصفح لا يسجّل MP4 مباشرة، وسيكون الفيديو بصيغة WebM (تعمل في Chrome وEdge وVLC). هل تريد المتابعة؟')) return;
+  const was=DK.play; if(was) dkAction('play'); const N=DK.slides.length, sec=DK.dur, fps=30; const msg=dkMsg('جارٍ تجهيز الفيديو: 0 من '+N+' شريحة',0);
+  try{ const cv=document.createElement('canvas'); cv.width=1920; cv.height=1080; const cx=cv.getContext('2d'); const frames=[];
+    for(let k=0;k<N;k++){ const c2=document.createElement('canvas'); c2.width=1920; c2.height=1080; await dkRender(DK.slides[k].h,c2.getContext('2d')); frames.push(c2); msg.textContent='جارٍ رسم الشرائح: '+(k+1)+' من '+N; }
+    try{ frames[0].getContext('2d').getImageData(0,0,1,1); }catch(e){ throw new Error('المتصفح منع قراءة الشرائح المرسومة'); }
+    const stream=cv.captureStream(fps); const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}); const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+    const stopped=new Promise(r=>rec.onstop=r); rec.start(1000); const fade=0.6; const t0=performance.now(); const total=N*sec;
+    await new Promise(res=>{ const tick=()=>{ const t=(performance.now()-t0)/1000; if(t>=total+0.7){ res(); return; } const k=Math.min(N-1,Math.floor(t/sec)), lt=t-k*sec;
+        cx.globalAlpha=1; cx.drawImage(frames[k],0,0); if(k>0&&lt<fade&&!DK_RM()){ cx.globalAlpha=1-lt/fade; cx.drawImage(frames[k-1],0,0); cx.globalAlpha=1; }
+        msg.textContent='جارٍ تسجيل الفيديو: '+Math.floor(t)+' من '+total+' ثانية · أبقِ هذه النافذة ظاهرة حتى ينتهي التسجيل'; requestAnimationFrame(tick); }; tick(); });
+    rec.stop(); await stopped; const blob=new Blob(chunks,{type:type.split(';')[0]}); if(!blob.size) throw new Error('الفيديو فارغ');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='العرض_التنفيذي_'+DK.snap.d+(/mp4/.test(type)?'.mp4':'.webm'); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },5000);
+    msg.textContent='تم تجهيز الفيديو ('+fmt(blob.size/1048576,1)+' ميجابايت، '+total+' ثانية) وبدأ التنزيل.'; setTimeout(()=>msg.remove(),6000);
+  }catch(e){ msg.textContent='تعذّر تصدير الفيديو: '+e.message; setTimeout(()=>msg.remove(),8000); } }
+async function dkPptx(){ const msg=dkMsg('جارٍ تجهيز ملف PowerPoint...',0);
+  try{ if(!window.PptxGenJS) await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'); const pp=new window.PptxGenJS(); pp.layout='LAYOUT_WIDE'; pp.rtlMode=true; pp.title='العرض التنفيذي للمشاريع '+DK.snap.d;
+    const c2=document.createElement('canvas'); c2.width=1920; c2.height=1080; const cx=c2.getContext('2d');
+    for(let k=0;k<DK.slides.length;k++){ await dkRender(DK.slides[k].h,cx); const s=pp.addSlide(); s.addImage({data:c2.toDataURL('image/png'),x:0,y:0,w:13.333,h:7.5}); msg.textContent='جارٍ تجهيز ملف PowerPoint: '+(k+1)+' من '+DK.slides.length; }
+    await pp.writeFile({fileName:'العرض_التنفيذي_'+DK.snap.d+'.pptx'}); msg.textContent='تم تنزيل ملف PowerPoint.'; setTimeout(()=>msg.remove(),5000);
+  }catch(e){ msg.textContent='تعذّر تجهيز ملف PowerPoint: '+e.message; setTimeout(()=>msg.remove(),8000); } }
+
 function vBoard(m){ const d=st.ui.pfDate||today(); const BP=userList('مشاريع اللوحة'); const Is=st.db.projects.filter(p=>!isDemo(str(p['كود المشروع']))&&(BP.length||canSee(str(p['كود المشروع'])))).map(p=>rbInfo(str(p['كود المشروع']),d)).filter(I=>I.cv||I.P.ev);
   const C=rbCosts(d); const tabs=[['overview','نظرة عامة']].concat(Is.filter(I=>!BP.length||BP.includes(I.c)).map(I=>['p:'+I.c,({'JED-KAR':'طريق الملك عبدالعزيز (18683)','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان (44077)','TBK-WTR':'مياه تبوك (601250143)','DBA-SWR':'صرف ضباء (601250198)','JED-SWR':'خطوط جدة (401250025)','JED-BRM':'الدفاع الجوي — البريمان'})[I.c]||I.name.slice(0,26)])).concat(BP.length?[]:[['exp','المصروفات'],['sup','التوريدات والمخزون']]);
   RB.lim=BP;
   if(!tabs.some(t=>t[0]===RB.tab)) RB.tab='overview';
-  let h='<div class="rb"><div class="rbtop"><div><h2>لوحة متابعة المشاريع</h2><div class="sub">مشاريع إثمار للمقاولات · عرض موحد للمكتب الرئيسي</div></div><div class="sp"></div><span class="pill">حتى <input type="date" id="rbD" value="'+d+'" style="border:0;border-radius:6px;padding:2px 4px"></span><button class="btn noprint" onclick="window.print()">طباعة / PDF</button></div><div class="rbtabs">'+tabs.map(t=>'<button class="rbtab'+(t[0]===RB.tab?' on':'')+'" data-rbt="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>';
+  let h='<div class="rb"><div class="rbtop"><div><h2>لوحة متابعة المشاريع</h2><div class="sub">مشاريع إثمار للمقاولات · عرض موحد للمكتب الرئيسي</div></div><div class="sp"></div><span class="pill">حتى <input type="date" id="rbD" value="'+d+'" style="border:0;border-radius:6px;padding:2px 4px"></span><button class="btn noprint" onclick="openDeck()" style="background:#0e7c86;color:#fff;border-color:#0e7c86;font-weight:600">▶ عرض ملخص المشاريع</button><button class="btn noprint" onclick="window.print()">طباعة / PDF</button></div><div class="rbtabs">'+tabs.map(t=>'<button class="rbtab'+(t[0]===RB.tab?' on':'')+'" data-rbt="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>';
   if(RB.tab==='overview') h+=rbOverview(d,Is,C); else if(RB.tab==='exp') h+=rbExpenses(d,Is,C); else if(RB.tab==='sup') h+=rbSupplies(d,Is); else { const I=Is.find(x=>'p:'+x.c===RB.tab); h+=rbProject(I.c,d,I,C); }
   m.innerHTML=h+'</div>';
   m.querySelectorAll('[data-rbt]').forEach(b=>b.onclick=()=>{ RB.tab=b.dataset.rbt; render(); window.scrollTo(0,0); });
@@ -2087,6 +2283,7 @@ window.cloudSendIssue = async function(row){
   const res = await api('/rest/v1/records?select=id', { method:'POST', headers:{'Prefer':'return=representation'}, json:[{ sheet:'issues', data:row }] });
   if(res && res[0]){ S.ids.set(row, res[0].id); S.snap.set(res[0].id, { sheet:'issues', json: JSON.stringify(row) }); }
 };
+window.cloudRefresh = async function(){ if(st.dirty) return false; await load(); return true; };
 window.cloudPhotoUrl = async function(path){
   const j=await api('/storage/v1/object/sign/project-files/'+path,{method:'POST',json:{expiresIn:3600}}); const u=j.signedURL||j.signedUrl; return u ? base+'/storage/v1'+(u.startsWith('/')?u:'/'+u) : null;
 };
