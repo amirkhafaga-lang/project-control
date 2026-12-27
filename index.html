@@ -721,7 +721,7 @@ function canWrite(key, code){ if(!curUser()) return true; const r=curRole(); con
   switch(r){ case 'مدير النظام': case 'المدير الفني': return true;
     case 'مدير المشروع': return code?canSee(code)&&!has(['projects','boq','activities','equipMoves']):has(['materials','external','log']);
     case 'مهندس تخطيط وتكاليف': return code?canSee(code)&&!has(['projects','boq','activities','ownerCerts','ownerCertSum','equipMoves','dayApprove']):has(['materials','external','log']);
-    case 'مهندس الموقع': return code?canSee(code)&&has(['dayActs','labor','equipLog','matLog','progress','expenses','lineLog','safety','photos','workOrders','subWork']):key==='log';
+    case 'مهندس الموقع': return code?canSee(code)&&(has(['dayActs','labor','equipLog','matLog','progress','expenses','lineLog','safety','photos','workOrders','subWork'])||(key==='dayApprove'&&tempApprove())):key==='log';
     case 'الإدارة المالية': return has(['ownerCerts','ownerCertSum','certs','expenses','costRep','subRates','supplies','materials','log']);
     case 'إدارة الحركة': return has(['equipMoves','log']);
     default: return key==='log'; } }
@@ -2030,7 +2030,8 @@ function rowPending(r){ const d=toISO(r['التاريخ']); const c=str(r['كو�
 let _cdbKey='', _cdb=null;
 function cdb(){ if(!st.db) return st.db; const ap=st.db.dayApprove||[]; const key=DAILY_SHEETS.map(k=>(st.db[k]||[]).length).join(',')+'|'+ap.length+'|'+ap.map(r=>str(r['الحالة'])).join('')+'|'+(st.db.settings||[]).length;
   if(_cdb&&_cdbKey===key&&_cdb._src===st.db) return _cdb; const o=Object.assign({},st.db); o._src=st.db; DAILY_SHEETS.forEach(k=>{ o[k]=(st.db[k]||[]).filter(r=>!rowPending(r)); }); _cdb=o; _cdbKey=key; return o; }
-function canApprove(code){ const r=curRole(); return r==='مدير النظام'||r==='المدير الفني'||(r==='مدير المشروع'&&canSee(code)); }
+function tempApprove(){ const u=curUser(); return !!u&&str(u['اعتماد مؤقت'])==='نعم'; }
+function canApprove(code){ const r=curRole(); return r==='مدير النظام'||r==='المدير الفني'||(r==='مدير المشروع'&&canSee(code))||(tempApprove()&&canSee(code)); }
 function pendingDays(code){ const s=new Set(); DAILY_SHEETS.forEach(k=>(st.db[k]||[]).forEach(r=>{ if(str(r['كود المشروع'])===code&&rowPending(r)) s.add(toISO(r['التاريخ'])); })); return [...s].sort(); }
 function approvalCard(code,d){ const stt=dayStatus(code,d); const pend=pendingDays(code); const has=DAILY_SHEETS.some(k=>(st.db[k]||[]).some(r=>str(r['كود المشروع'])===code&&toISO(r['التاريخ'])===d&&!rowImported(r)));
   const A0=approvalFrom(); const who=canApprove(code)?'':' يعتمده مدير المشروع أو المدير الفني.';
@@ -2040,7 +2041,7 @@ function approvalCard(code,d){ const stt=dayStatus(code,d); const pend=pendingDa
     h+= stt==='معتمد' ? '<div class="info">تقرير يوم '+esc(d)+' <b>معتمد</b>'+(last?' من '+esc(str(last['المعتمد']))+' ('+esc(str(last['وقت الاعتماد']))+')':'')+'، وأعماله محتسبة في الإنتاجية والتكلفة.</div>'
       : stt==='مرفوض' ? '<div class="warn">تقرير يوم '+esc(d)+' <b>مرفوض</b>'+(last&&str(last['ملاحظات'])?': '+esc(str(last['ملاحظات'])):'')+'. يعدّله مهندس الموقع ثم يُعرض للاعتماد مرة أخرى.</div>'
       : has ? '<div class="warn">تقرير يوم '+esc(d)+' <b>في انتظار اعتماد مدير المشروع</b>، ولا تُحتسب أعماله في الإنتاجية والتكلفة حتى يُعتمد.'+who+'</div>' : '<div class="muted">لا توجد أعمال مسجلة لهذا اليوم بعد. بعد أن يسجل مهندس الموقع أنشطة اليوم يظهر هنا زر «اعتماد تقرير اليوم» لمدير المشروع.</div>';
-    if(canApprove(code)&&has){ h+='<div class="row"><button class="btn primary" id="bApOk">اعتماد تقرير اليوم</button><input id="apNote" placeholder="ملاحظة (اختياري، ومطلوبة عند الرفض)" style="min-width:260px"><button class="btn" id="bApNo">رفض</button></div>'; } }
+    if(canApprove(code)&&has){ if(tempApprove()&&!['مدير النظام','المدير الفني','مدير المشروع'].includes(curRole())) h+='<div class="muted">لديك صلاحية اعتماد مؤقتة لتجربة الموقع.</div>'; h+='<div class="row"><button class="btn primary" id="bApOk">اعتماد تقرير اليوم</button><input id="apNote" placeholder="ملاحظة (اختياري، ومطلوبة عند الرفض)" style="min-width:260px"><button class="btn" id="bApNo">رفض</button></div>'; } }
   if(pend.length) h+='<div class="muted" style="margin-top:6px">أيام في انتظار الاعتماد لهذا المشروع ('+pend.length+'): '+pend.map(x=>'<a href="#" data-apd="'+x+'">'+x+'</a>').join(' · ')+'</div>';
   return h+'</div>'; }
 function bindApproval(code,d){ const ok=document.getElementById('bApOk'), no=document.getElementById('bApNo');
@@ -2649,7 +2650,7 @@ async function load(){
   if(!me || !me.active) throw new Error('هذا البريد غير مسجل في البرنامج أو موقوف. تواصل مع مدير النظام.');
   if(me.expires_at && new Date(me.expires_at) <= new Date()) throw new Error('انتهت صلاحية الدخول المؤقت. تواصل مع مدير النظام.');
   me.role = normRole(me.role); S.me = me;
-  st.cloudMe = { 'اسم المستخدم': me.email, 'الاسم': me.name||me.email, 'الدور': me.role, 'صلاحية الرواتب': payWrite(me)?'تعديل':(payRead(me)?'قراءة':'لا'), 'المشاريع المسموحة': me.projects, 'الشاشات': me.tabs||'', 'مشاريع اللوحة': me.board_projects||'', 'ينتهي': me.expires_at||'', 'الحالة':'نشط' };
+  st.cloudMe = { 'اسم المستخدم': me.email, 'الاسم': me.name||me.email, 'الدور': me.role, 'صلاحية الرواتب': payWrite(me)?'تعديل':(payRead(me)?'قراءة':'لا'), 'المشاريع المسموحة': me.projects, 'الشاشات': me.tabs||'', 'مشاريع اللوحة': me.board_projects||'', 'اعتماد مؤقت': me.approve_temp?'نعم':'', 'ينتهي': me.expires_at||'', 'الحالة':'نشط' };
   st.user = me.name || me.email;
   const db = emptyDb(); S.ids = new Map(); S.snap = new Map();
   let recs; try{ recs = await getAll('records', 'select=id,sheet,data,version&sheet=neq.log&order=id'); HAS_VER = true; }
