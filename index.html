@@ -543,6 +543,7 @@ const SCHEMA = {
  lines:{sheet:'خطوط الشبكة',cols:['كود المشروع','رقم الخط / المنطقة','النوع','القطر (مم)','مادة الماسورة','الطول التصميمي (م)','العمق (م)','رقم البند','ملف الرسم (DXF)','ملاحظات']},
  permits:{sheet:'التصاريح والرخص',cols:['كود المشروع','رقم التصريح','النوع','رقم الخط / المنطقة','الزون / الحي','الموقع / الشارع','طول التصريح (م)','القطر (مم)','رقم أمر العمل','تاريخ الإصدار','تاريخ الانتهاء','الحالة','ملاحظات','رقم الطلب','تاريخ بدء العمل','تاريخ انتهاء التمديد']},
  permitProg:{sheet:'بيان إنجاز التصاريح',cols:['كود المشروع','رقم التصريح','تاريخ البيان','الطول الفعلي (م)','حفر (م)','حفر (م3)','تمديد المواسير (م)','حماية الأنابيب (م3)','Sub Base (م3)','Base Course 1 (م3)','Base Course 2 (م3)','سفلتة (م)','حالة التنفيذ','ملاحظات']},
+ mapFeatures:{sheet:'خرائط المتابعة',cols:['كود المشروع','تاريخ الرسم','اسم الملف','الطبقة','اللون','النوع','الاسم','الطول (م)','الإحداثيات','النطاق','أدخلها']},
  lineLog:{sheet:'إنجاز الخطوط',cols:['التاريخ','كود المشروع','رقم الخط / المنطقة','رقم أمر العمل','رقم التصريح','طول التصريح (م)','عرض الحفرية (م)','المرحلة','طبيعة العمل','الطول المنفذ (م)','من (محطة / غرفة)','إلى (محطة / غرفة)','ملاحظات','أدخلها']},
  subs:{sheet:'المقاولين الباطن',cols:['كود المشروع', 'اسم المقاول', 'رقم العقد', 'نطاق العمل', 'قيمة العقد', 'تاريخ العقد', 'مدة العقد', 'البنود المرتبطة', 'ملف العقد (PDF)', 'ملاحظات']},
  subWork:{sheet:'أعمال المقاولين اليومية',cols:['التاريخ', 'كود المشروع', 'اسم المقاول', 'رقم العقد', 'رقم البند', 'رقم الخط / المنطقة', 'الوصف', 'الكمية', 'سعر المقاول', 'القيمة', 'ملاحظات', 'أدخلها']},
@@ -1049,21 +1050,155 @@ function vSubs(m){
   if(t==='rates'){ editTable(document.getElementById('tS'),'subRates',r=>str(r['كود المشروع'])===code,{'كود المشروع':code},{cols:SCHEMA.subRates.cols.filter(c=>c!=='كود المشروع'),datalists:dl,rerender:()=>render()}); return; }
   editTable(document.getElementById('tS'),t,r=>str(r['كود المشروع'])===code,{'كود المشروع':code},{cols:SCHEMA[t].cols.filter(c=>c!=='كود المشروع'),datalists:dl,rerender:()=>render()});
 }
+// ---------- خرائط متابعة التنفيذ: رفع رسم DXF وتحويله لخريطة و KMZ داخل الصفحة ----------
+const ACI='000000ff0000ffff0000ff0000ffff0000ffff00ffffffff808080c0c0c0ff0000ff7f7fa50000a552527f00007f3f3f4c00004c2626260000261313ff3f00ff9f7fa52900a567527f1f007f4f3f4c13004c2f26260900261713ff7f00ffbf7fa55200a57c527f3f007f5f3f4c26004c3926261300261c13ffbf00ffdf7fa57c00a591527f5f007f6f3f4c39004c4226261c00262113ffff00ffff7fa5a500a5a5527f7f007f7f3f4c4c004c4c26262600262613bfff00dfff7f7ca50091a5525f7f006f7f3f394c00424c261c26002126137fff00bfff7f52a5007ca5523f7f005f7f3f264c00394c261326001c26133fff009fff7f29a50067a5521f7f004f7f3f134c002f4c2609260017261300ff007fff7f00a50052a552007f003f7f3f004c00264c2600260013261300ff3f7fff9f00a52952a567007f1f3f7f4f004c13264c2f00260913581700ff7f7fffbf00a55252a57c007f3f3f7f5f004c26264c3900261313581c00ffbf7fffdf00a57c52a591007f5f3f7f6f004c39264c4200261c13585800ffff7fffff00a5a552a5a5007f7f3f7f7f004c4c264c4c00262613585800bfff7fdfff007ca55291a5005f7f3f6f7f00394c26427e001c26135858007fff7fbfff0052a5527ca5003f7f3f5f7f00264c26397e001326131c58003fff7f9fff0029a55267a5001f7f3f4f7f00134c262f7e0009261317580000ff7f7fff0000a55252a500007f3f3f7f00004c26267e0000261313583f00ff9f7fff2900a56752a51f007f4f3f7f13004c2f267e0900261713587f00ffbf7fff5200a57c52a53f007f5f3f7f26004c39267e1300261c1358bf00ffdf7fff7c00a59152a55f007f6f3f7f39004c42264c1c0026581358ff00ffff7fffa500a5a552a57f007f7f3f7f4c004c4c264c260026581358ff00bfff7fdfa5007ca552917f005f7f3f6f4c00394c264226001c581358ff007fff7fbfa50052a5527c7f003f7f3f5f4c00264c263926001358131cff003fff7f9fa50029a552677f001f7f3f4f4c00134c262f260009581317000000656565666666999999ccccccffffff';
+function aciHex(i){ i=Math.abs(+i||7); if(i<1||i>255) i=7; return '#'+ACI.substr(i*6,6); }
+const MAP_ZONE_DEFAULT={'DBA-SWR':36};
+const MAP_LAYER_AR={EXCA:'حفر',SAND:'فرشة رمل / حماية',PIPE:'تمديد المواسير',SB:'Sub Base',BC:'Base Course',ASPH:'سفلتة','110MM HDPE PIPE':'الشبكة التصميمية (HDPE 110 مم)','EXISTING HDPE 160MM':'الشبكة القائمة (HDPE 160 مم)'};
+function mapLayerLabel(l){ const a=MAP_LAYER_AR[str(l).trim().toUpperCase()]; return a?a+' ('+l+')':l; }
+function dxfParse(txt){
+  const L=txt.split(/\r?\n/); const P=[]; for(let i=0;i+1<L.length;i+=2) P.push([parseInt(L[i]),L[i+1]]);
+  const layers={}, ents=[]; let sec='', i=0;
+  const dec=s=>String(s).replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16)));
+  const mtext=s=>dec(s).replace(/\\P/g,' ').replace(/\\[A-Za-z][^;\\{}]*;/g,'').replace(/[{}]/g,'').replace(/\\~/g,' ').trim();
+  while(i<P.length){
+    const [c,v]=P[i];
+    if(c===0&&v==='SECTION'){ sec=(P[i+1]||[])[1]||''; i+=2; continue; }
+    if(c===0&&v==='ENDSEC'){ sec=''; i++; continue; }
+    if(c!==0){ i++; continue; }
+    // اجمع كل كودات الكيان لحد الكود 0 اللي بعده
+    let j=i+1; const g=[]; while(j<P.length&&P[j][0]!==0){ g.push(P[j]); j++; }
+    const get=k=>{ const x=g.find(y=>y[0]===k); return x?x[1].trim():''; };
+    if(sec==='TABLES'&&v==='LAYER'){ const nm=dec(get(2)); if(nm) layers[nm]={color:aciHex(get(62)), tc:get(420)?'#'+(+get(420)).toString(16).padStart(6,'0'):'', off:+get(62)<0}; }
+    if(sec==='ENTITIES'){
+      const layer=dec(get(8)||'0'); const col=get(420)?'#'+(+get(420)).toString(16).padStart(6,'0'):(get(62)&&+get(62)!==256&&+get(62)!==0?aciHex(get(62)):'');
+      if(v==='LWPOLYLINE'){ const pts=[]; let x=null; g.forEach(([k,val])=>{ if(k===10) x=+val; else if(k===20&&x!=null){ pts.push([x,+val]); x=null; } }); if(pts.length>1) ents.push({t:'L',layer,pts,closed:(+get(70)&1)===1,col}); }
+      else if(v==='LINE'){ ents.push({t:'L',layer,pts:[[+get(10),+get(20)],[+get(11),+get(21)]],col}); }
+      else if(v==='POLYLINE'){ const pts=[]; let k=j; while(k<P.length&&!(P[k][0]===0&&P[k][1]==='SEQEND')){ if(P[k][0]===0&&P[k][1]==='VERTEX'){ let x=null,y=null,m=k+1; while(m<P.length&&P[m][0]!==0){ if(P[m][0]===10) x=+P[m][1]; if(P[m][0]===20) y=+P[m][1]; m++; } if(x!=null&&y!=null) pts.push([x,y]); k=m; } else k++; } if(pts.length>1) ents.push({t:'L',layer,pts,closed:(+get(70)&1)===1,col}); j=k+1; }
+      else if(v==='CIRCLE'||v==='ARC'){ ents.push({t:'P',layer,x:+get(10),y:+get(20),r:+get(40)||0,col}); }
+      else if(v==='POINT'||v==='INSERT'){ ents.push({t:'P',layer,x:+get(10),y:+get(20),r:0,col,blk:dec(get(2))}); }
+      else if(v==='TEXT'||v==='MTEXT'){ let s=v==='MTEXT'?mtext(g.filter(y=>y[0]===3).map(y=>y[1]).join('')+get(1)):dec(get(1)).replace(/%%[cC]/g,'Ø').replace(/%%[dD]/g,'°'); const x=(v==='TEXT'&&get(11)&&(+get(72)||+get(73)))?+get(11):+get(10), y=(v==='TEXT'&&get(21)&&(+get(72)||+get(73)))?+get(21):+get(20); if(s) ents.push({t:'T',layer,x,y,s,col}); }
+    }
+    i=j; }
+  return {layers,ents}; }
+// UTM إلى خطوط الطول والعرض (WGS84)، ومعاه اختيار مرجع «عين العبد 1970» لو الرسم عليه
+function utmToLL(E,N,zone,datum){
+  const ain=datum==='AIN'; const a=ain?6378388:6378137, f=ain?1/297:1/298.257223563; const e2=f*(2-f), ep2=e2/(1-e2), k0=0.9996;
+  const x=E-500000, y=N; const M=y/k0; const mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2*e2*e2/256)); const e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const C1=ep2*Math.cos(p1)**2, T1=Math.tan(p1)**2, N1=a/Math.sqrt(1-e2*Math.sin(p1)**2), R1=a*(1-e2)/Math.pow(1-e2*Math.sin(p1)**2,1.5), D=x/(N1*k0);
+  let lat=p1-(N1*Math.tan(p1)/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*ep2)*D**4/24+(61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*D**6/720);
+  let lon=(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep2+24*T1*T1)*D**5/120)/Math.cos(p1)+((zone-1)*6-180+3)*Math.PI/180;
+  if(ain){ // تحويل ثلاثي المعاملات من عين العبد إلى WGS84
+    const sl=Math.sin(lat), cl=Math.cos(lat), so=Math.sin(lon), co=Math.cos(lon); const Nn=a/Math.sqrt(1-e2*sl*sl);
+    let X=Nn*cl*co-143, Y=Nn*cl*so-236, Z=Nn*(1-e2)*sl+7; const a2=6378137, f2=1/298.257223563, e22=f2*(2-f2); const p=Math.hypot(X,Y); lon=Math.atan2(Y,X); let la=Math.atan2(Z,p*(1-e22));
+    for(let k=0;k<5;k++){ const N2=a2/Math.sqrt(1-e22*Math.sin(la)**2); la=Math.atan2(Z+e22*N2*Math.sin(la),p); } lat=la; }
+  return [lat*180/Math.PI, lon*180/Math.PI]; }
+function segDist(p,a,b){ const dx=b[0]-a[0], dy=b[1]-a[1]; const L=dx*dx+dy*dy; let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0; t=Math.max(0,Math.min(1,t)); return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy); }
+function plLen(pts){ let s=0; for(let k=1;k<pts.length;k++) s+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]); return s; }
+const MAP_NAME_LAYER=/NAME|NUMBER|NO\b|اسم|أسماء|رقم/i;
+// تحويل الرسم لصفوف «خرائط المتابعة»: كل خط أو نقطة أو نص في صف، بالإحداثيات الجغرافية
+function dxfToRows(code, fileName, txt, zone, datum, d){
+  const {layers,ents}=dxfParse(txt); const texts=ents.filter(e=>e.t==='T');
+  const nameT=texts.filter(e=>MAP_NAME_LAYER.test(e.layer)&&!/DIAM|∅|قطر/i.test(e.layer)); const diaT=texts.filter(e=>/DIAM|∅|قطر/i.test(e.layer));
+  const isMH=e=>/MH|MANHOLE|غرف/i.test(e.layer); const lineT=nameT.some(e=>!isMH(e))?nameT.filter(e=>!isMH(e)):nameT, ptT=nameT.some(isMH)?nameT.filter(isMH):nameT;
+  // الخطوط المكررة بنفس الإحداثيات في نفس الطبقة تتحسب مرة واحدة
+  const seen=new Set(); let dups=0; for(let q=ents.length-1;q>=0;q--){ const e=ents[q]; if(e.t!=='L') continue; const a1=e.pts.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)); const a2=a1.slice().reverse(); const k=e.layer+'|'+(a1.join(' ')<a2.join(' ')?a1:a2).join(' '); if(seen.has(k)){ ents.splice(q,1); dups++; } else seen.add(k); }
+  const near=(T,p,max,fn)=>{ let best=null,bd=max; T.forEach(t=>{ const dd=fn(t); if(dd<bd){ bd=dd; best=t; } }); return best; };
+  const ll=(x,y)=>{ const [la,lo]=utmToLL(x,y,zone,datum); return lo.toFixed(7)+','+la.toFixed(7); };
+  const rows=[]; const base={'كود المشروع':code,'تاريخ الرسم':d,'اسم الملف':fileName,'النطاق':'UTM '+zone+'N '+(datum==='AIN'?'عين العبد':'WGS84')};
+  const lcol=l=>(layers[l]&&(layers[l].tc||layers[l].color))||'#000000';
+  let bad=0;
+  ents.forEach(e=>{
+    if(e.t==='L'){ const len=plLen(e.pts); const mid=e.pts[Math.floor(e.pts.length/2)];
+      const nm=near(lineT,null,30,t=>Math.min(...e.pts.slice(1).map((q,k)=>segDist([t.x,t.y],e.pts[k],q)))); const di=near(diaT,null,15,t=>Math.min(...e.pts.slice(1).map((q,k)=>segDist([t.x,t.y],e.pts[k],q))));
+      let pts=e.pts.slice(); if(e.closed) pts.push(pts[0]); const parts=[]; for(let k=0;k<pts.length;k+=900) parts.push(pts.slice(Math.max(0,k-1),k+900));
+      parts.forEach((pp,pi)=>rows.push({...base,'الطبقة':e.layer,'اللون':e.col||lcol(e.layer),'النوع':'خط','الاسم':(nm?nm.s:'')+(di?' · '+di.s:''),'الطول (م)':pi?0:Math.round(len*100)/100,'الإحداثيات':pp.map(q=>ll(q[0],q[1])).join(' ')})); }
+    else if(e.t==='P'){ const nm=near(ptT,null,Math.max(6,e.r*4),t=>Math.hypot(t.x-e.x,t.y-e.y)); rows.push({...base,'الطبقة':e.layer,'اللون':e.col||lcol(e.layer),'النوع':'نقطة','الاسم':nm?nm.s:'','الطول (م)':'','الإحداثيات':ll(e.x,e.y)}); }
+    else if(e.t==='T'){ rows.push({...base,'الطبقة':e.layer,'اللون':e.col||lcol(e.layer),'النوع':'نص','الاسم':e.s,'الطول (م)':'','الإحداثيات':ll(e.x,e.y)}); } });
+  rows.forEach(r=>{ const [lo,la]=String(r['الإحداثيات']).split(' ')[0].split(',').map(Number); if(!(la>15&&la<33&&lo>34&&lo<56)) bad++; });
+  const empty=Object.keys(layers).filter(l=>!ents.some(e=>e.layer===l)&&l!=='0'&&l!=='Defpoints');
+  return {rows,bad,layers:Object.keys(layers),empty,lcol,dups}; }
+// ترتيب الرسم: الشبكة التصميمية تحت، وبعدها المراحل بالترتيب، فالمرحلة الأحدث تظهر فوق
+function mapRank(l){ l=str(l).toUpperCase(); if(/HDPE|EXIST|DESIGN|تصميم/.test(l)) return -2; if(/لم يبدأ/.test(l)) return -1; if(/EXCA|حفر/.test(l)) return 1; if(/SAND|فرشة|حماية/.test(l)) return 2; if(/PIPE|تمديد/.test(l)) return 3; if(/\bSB\b|SUB/.test(l)) return 4; if(/\bBC\b|BASE/.test(l)) return 5; if(/ASPH|أسفلت|اسفلت|سفلت/.test(l)) return 6; if(/MH|غرف/.test(l)) return 9; return 7; }
+function mapRowsOf(code){ return (st.db.mapFeatures||[]).filter(r=>str(r['كود المشروع'])===code); }
+function mapSummary(rows){ const by={}; rows.forEach(r=>{ const l=str(r['الطبقة']); const o=by[l]=by[l]||{l,col:str(r['اللون']),lines:0,len:0,pts:0,txt:0}; const t=str(r['النوع']); if(t==='خط'){ if(num(r['الطول (م)'])) o.lines++; o.len+=num(r['الطول (م)']); } else if(t==='نقطة') o.pts++; else o.txt++; }); return Object.values(by).sort((a,b)=>b.len-a.len||b.pts-a.pts); }
+async function loadLeaflet(){ if(window.L&&window.L.map) return window.L; if(!document.getElementById('lfCss')){ const c=document.createElement('link'); c.id='lfCss'; c.rel='stylesheet'; c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c); } await loadScript('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'); return window.L; }
+function kmlColor(hex){ hex=str(hex).replace('#','').padStart(6,'0'); return 'ff'+hex.substr(4,2)+hex.substr(2,2)+hex.substr(0,2); }
+function mapKml(code, rows){ const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const S=mapSummary(rows); const p=st.db.projects.find(x=>str(x['كود المشروع'])===code)||{}; const d=str(rows[0]&&rows[0]['تاريخ الرسم']).slice(0,10);
+  let k='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'+xe(code+' - '+str(p['اسم المشروع'])+' - متابعة التنفيذ '+d)+'</name>';
+  S.forEach((s,i)=>{ k+='<Style id="s'+i+'"><LineStyle><color>'+kmlColor(s.col)+'</color><width>4</width></LineStyle><IconStyle><color>'+kmlColor(s.col)+'</color><scale>0.7</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.8</scale></LabelStyle></Style><Style id="t'+i+'"><IconStyle><scale>0</scale></IconStyle><LabelStyle><color>'+kmlColor(s.col)+'</color><scale>0.8</scale></LabelStyle></Style>'; });
+  S.forEach((s,i)=>{ k+='<Folder><name>'+xe(mapLayerLabel(s.l)+(s.len?' - '+fmt(s.len,1)+' م':'')+(s.pts?' - '+s.pts+' نقطة':''))+'</name>';
+    rows.filter(r=>str(r['الطبقة'])===s.l).forEach(r=>{ const t=str(r['النوع']); const nm=str(r['الاسم']);
+      if(t==='خط') k+='<Placemark>'+(nm?'<name>'+xe(nm)+'</name>':'')+'<description>'+xe(mapLayerLabel(s.l)+(num(r['الطول (م)'])?' · الطول '+fmt(num(r['الطول (م)']),2)+' م':''))+'</description><styleUrl>#s'+i+'</styleUrl><LineString><tessellate>1</tessellate><coordinates>'+str(r['الإحداثيات'])+'</coordinates></LineString></Placemark>';
+      else k+='<Placemark>'+(nm?'<name>'+xe(nm)+'</name>':'')+'<styleUrl>#'+(t==='نص'?'t':'s')+i+'</styleUrl><Point><coordinates>'+str(r['الإحداثيات'])+'</coordinates></Point></Placemark>'; });
+    k+='</Folder>'; });
+  return k+'</Document></kml>'; }
+function crc32(u8){ let c, t=window.__crcT; if(!t){ t=window.__crcT=new Uint32Array(256); for(let n=0;n<256;n++){ c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } } c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=t[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipStore(name, data){ const nm=new TextEncoder().encode(name); const crc=crc32(data); const lh=new Uint8Array(30+nm.length), cd=new Uint8Array(46+nm.length), end=new Uint8Array(22); const w=(b,o,v,n)=>{ for(let k=0;k<n;k++) b[o+k]=(v>>>(8*k))&255; };
+  w(lh,0,0x04034b50,4); w(lh,4,20,2); w(lh,6,0x0800,2); w(lh,8,0,2); w(lh,14,crc,4); w(lh,18,data.length,4); w(lh,22,data.length,4); w(lh,26,nm.length,2); lh.set(nm,30);
+  w(cd,0,0x02014b50,4); w(cd,4,20,2); w(cd,6,20,2); w(cd,8,0x0800,2); w(cd,16,crc,4); w(cd,20,data.length,4); w(cd,24,data.length,4); w(cd,28,nm.length,2); cd.set(nm,46);
+  w(end,0,0x06054b50,4); w(end,8,1,2); w(end,10,1,2); w(end,12,cd.length,4); w(end,16,lh.length+data.length,4);
+  return new Blob([lh,data,cd,end],{type:'application/vnd.google-earth.kmz'}); }
+function saveBlob(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
+function canMapUpload(){ return isHead()||['مهندس تخطيط وتكاليف','مدير المشروع'].includes(curRole()); }
+async function drawMap(code){
+  const el=document.getElementById('pcMap'); if(!el) return; const rows=mapRowsOf(code); if(!rows.length) return;
+  let Lf; try{ Lf=await loadLeaflet(); }catch(e){ el.innerHTML='<div class="warn">تعذّر تحميل مكتبة الخرائط: '+esc(e.message)+'</div>'; return; }
+  if(window.__pcMap){ try{ window.__pcMap.remove(); }catch(e){} } const map=window.__pcMap=Lf.map(el,{preferCanvas:true});
+  const osm=Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+  const sat=Lf.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Esri, Maxar, Earthstar Geographics'});
+  sat.addTo(map); const S=mapSummary(rows); const over={}; const all=[]; const labels=Lf.layerGroup();
+  S.slice().sort((a,b)=>mapRank(a.l)-mapRank(b.l)).forEach(s=>{ const g=Lf.featureGroup(); rows.filter(r=>str(r['الطبقة'])===s.l).forEach(r=>{ const t=str(r['النوع']); const cs=str(r['الإحداثيات']).split(' ').map(q=>{ const [lo,la]=q.split(',').map(Number); return [la,lo]; }); const col=str(r['اللون'])||s.col; const nm=str(r['الاسم']);
+      if(t==='خط'){ const pl=Lf.polyline(cs,{color:col,weight:mapRank(s.l)===-2?2:mapRank(s.l)===-1?3:5,opacity:mapRank(s.l)===-2?.7:.95}); pl.bindPopup('<b>'+esc(mapLayerLabel(s.l))+'</b>'+(nm?'<br>'+esc(nm):'')+(num(r['الطول (م)'])?'<br>الطول: '+fmt(num(r['الطول (م)']),2)+' م':'')); g.addLayer(pl); all.push(...cs); }
+      else if(t==='نقطة'){ const cm=Lf.circleMarker(cs[0],{radius:5,color:'#222',weight:1,fillColor:col==='#ffffff'?'#ffffff':col,fillOpacity:1}); cm.bindPopup('<b>'+esc(mapLayerLabel(s.l))+'</b>'+(nm?'<br>'+esc(nm):'')); g.addLayer(cm); all.push(cs[0]); }
+      else { labels.addLayer(Lf.marker(cs[0],{icon:Lf.divIcon({className:'pcLbl',html:'<span>'+esc(nm)+'</span>',iconSize:null})})); } });
+    if(g.getLayers().length){ g.addTo(map); over['<span style="display:inline-block;width:14px;height:4px;background:'+esc(s.col)+';vertical-align:middle"></span> '+esc(mapLayerLabel(s.l))]=g; } });
+  if(labels.getLayers().length) over['الأسماء والأرقام']=labels;
+  Lf.control.layers({'قمر صناعي':sat,'خريطة الشوارع':osm},over,{collapsed:false}).addTo(map);
+  const tog=()=>{ if(map.getZoom()>=17){ if(!map.hasLayer(labels)&&!labels.__off) labels.addTo(map); } else if(map.hasLayer(labels)) map.removeLayer(labels); }; map.on('zoomend',tog); map.on('overlayremove',e=>{ if(e.layer===labels) labels.__off=true; }); map.on('overlayadd',e=>{ if(e.layer===labels) labels.__off=false; });
+  if(all.length) map.fitBounds(Lf.latLngBounds(all),{padding:[20,20]}); tog(); setTimeout(()=>map.invalidateSize(),200); }
 function vMaps(m){
-  const code=st.ui.project;
-  let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="mp">'+projectOptions(code)+'</select></label></div></div>';
-  h+='<div class="card"><h2>الخرائط والرسومات</h2><div class="info">ستُضاف هنا أداة تحويل رسومات الموقع (DXF) إلى خريطة (KMZ) التي أُعدّت سابقًا، ليتمكن الموقع من رفع الرسم وعرضه على الخريطة مع حالة كل خط. ما زلنا نحتاج إلى كود الأداة وإعدادات تحويل الإحداثيات لتشغيلها هنا.</div>';
-  h+='<p class="muted">إلى حين توفرها، سجّل اسم ملف الرسم لكل خط في شاشة «الشبكات والخطوط»، ويمكنك عرض أي ملف KMZ لديك هنا للتأكد من محتواه.</p><div class="row noprint"><label class="btn">عرض ملف KMZ أو KML<input type="file" id="fKmz" accept=".kmz,.kml" class="hidden"></label></div><div id="kmzOut"></div></div>';
-  if(code){ const L=st.db.lines.filter(l=>str(l['كود المشروع'])===code); const S=lineStats(code,today());
-    h+='<div class="card"><h3>رسومات خطوط المشروع</h3><div class="tw"><table><thead><tr><th>الخط / المنطقة</th><th>ملف الرسم</th><th>المرحلة الحالية</th><th>نسبة الخط</th></tr></thead><tbody>'+(L.length?S.rows.map(r=>'<tr><td>'+esc(str(r.l['رقم الخط / المنطقة']))+'</td><td>'+(str(r.l['ملف الرسم (DXF)'])?esc(str(r.l['ملف الرسم (DXF)'])):'<span class="muted">لم يُرفع</span>')+'</td><td>'+esc(r.stage)+'</td><td class="n">'+fmt(r.overall*100,1)+'%</td></tr>').join(''):'<tr><td colspan="4" class="empty">لا توجد خطوط مسجلة لهذا المشروع.</td></tr>')+'</tbody></table></div></div>'; }
+  const code=st.ui.project; const rows=code?mapRowsOf(code):[]; const can=canMapUpload();
+  const zSel=MAP_ZONE_DEFAULT[code]||37; const hd=rows[0]||{};
+  let h='<style>.pcLbl span{background:rgba(255,255,255,.85);border:1px solid #888;border-radius:3px;padding:0 3px;font-size:11px;white-space:nowrap;color:#111}#pcMap{height:62vh;min-height:380px;border-radius:8px;border:1px solid var(--bd,#ccd)}.leaflet-control-layers{direction:rtl;text-align:right;font-size:12px}</style>';
+  h+='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="mp">'+projectOptions(code)+'</select></label></div></div>';
+  if(!code){ m.innerHTML=h+'<div class="card warn">اختر مشروعًا.</div>'; document.getElementById('mp').onchange=e=>{ st.ui.project=e.target.value; render(); }; return; }
+  h+='<div class="card"><h2>خريطة متابعة التنفيذ</h2>';
+  if(rows.length) h+='<p class="muted">آخر رسم: <b>'+esc(str(hd['اسم الملف']))+'</b> بتاريخ <span dir="ltr">'+esc(str(hd['تاريخ الرسم']).slice(0,10))+'</span> · الإحداثيات '+esc(str(hd['النطاق']))+'. اضغط على أي خط أو غرفة لعرض بياناته، والأسماء تظهر عند التكبير.</p><div id="pcMap"></div>';
+  else h+='<div class="info">لا يوجد رسم متابعة مرفوع لهذا المشروع.'+(can?' ارفع ملف DXF من الأسفل وسيظهر على الخريطة.':'')+'</div>';
+  if(rows.length){ const S=mapSummary(rows); h+='<h3>الأطوال حسب الطبقة (من الرسم)</h3><div class="tw"><table><thead><tr><th>الطبقة</th><th>عدد الخطوط</th><th>الطول (م)</th><th>عدد الغرف / النقاط</th></tr></thead><tbody>'+
+      S.filter(s=>s.len||s.pts).map(s=>'<tr><td><span style="display:inline-block;width:14px;height:10px;background:'+esc(s.col)+';border:1px solid #999;margin-left:6px"></span>'+esc(mapLayerLabel(s.l))+'</td><td class="n">'+(s.lines||'-')+'</td><td class="n">'+(s.len?fmt(s.len,1):'-')+'</td><td class="n">'+(s.pts||'-')+'</td></tr>').join('')+'</tbody></table></div>'+
+      '<div class="row noprint"><button class="btn" id="bKmz">تنزيل KMZ</button><button class="btn" id="bKml">تنزيل KML</button></div>'; }
+  h+='</div>';
+  if(can) h+='<div class="card noprint"><h3>رفع رسم متابعة جديد (DXF)</h3><p class="muted">الرسم الجديد يحل محل الرسم السابق لنفس المشروع، وتُرسم كل طبقة بلونها في الرسم. بعد الرفع راجع مكان الرسم على الخريطة ثم اضغط «حفظ».</p><div class="row">'+
+    '<label class="f">نطاق الإحداثيات<select id="mz">'+[36,37,38,39].map(z=>'<option value="'+z+'"'+(z===zSel?' selected':'')+'>UTM '+z+' شمال</option>').join('')+'</select></label>'+
+    '<label class="f">المرجع<select id="md"><option value="WGS">WGS84</option><option value="AIN">عين العبد 1970</option></select></label>'+
+    '<label class="f">تاريخ الرسم<input type="date" id="mdt" value="'+esc(today())+'"></label>'+
+    '<label class="btn">اختيار ملف DXF<input type="file" id="fDxf" accept=".dxf" class="hidden"></label></div><div id="dxfOut"></div></div>';
+  h+='<div class="card"><details><summary><b>عرض ملف KMZ أو KML موجود عندك</b></summary><div class="row noprint"><label class="btn">اختيار الملف<input type="file" id="fKmz" accept=".kmz,.kml" class="hidden"></label></div><div id="kmzOut"></div></details></div>';
   m.innerHTML=h; document.getElementById('mp').onchange=e=>{ st.ui.project=e.target.value; render(); };
+  if(rows.length){ drawMap(code); const nm=code+'_متابعة_التنفيذ_'+str(hd['تاريخ الرسم']).slice(0,10);
+    document.getElementById('bKml').onclick=()=>saveBlob(new Blob([mapKml(code,rows)],{type:'application/vnd.google-earth.kml+xml'}),nm+'.kml');
+    document.getElementById('bKmz').onclick=()=>saveBlob(zipStore('doc.kml',new TextEncoder().encode(mapKml(code,rows))),nm+'.kmz'); }
+  const fd=document.getElementById('fDxf'); if(fd) fd.onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const out=document.getElementById('dxfOut');
+    try{ const txt=await f.text(); if(!/SECTION/.test(txt.slice(0,2000))) throw new Error('الملف ليس DXF نصيًا. احفظه من أوتوكاد بصيغة DXF (ASCII).');
+      const z=+document.getElementById('mz').value, dm=document.getElementById('md').value, d=document.getElementById('mdt').value||today();
+      const R=dxfToRows(code,f.name,txt,z,dm,d); if(!R.rows.length) throw new Error('لم يُعثر على خطوط أو نقاط في الرسم.');
+      if(R.bad>R.rows.length*0.2){ out.innerHTML='<div class="warn">الإحداثيات بنطاق UTM '+z+' تقع خارج المملكة. جرّب نطاقًا آخر أو تأكد أن الرسم بإحداثيات UTM.</div>'; return; }
+      if(mapRowsOf(code).length&&!confirm('سيحل هذا الرسم محل الرسم السابق للمشروع. هل تريد المتابعة؟')) return;
+      st.db.mapFeatures=(st.db.mapFeatures||[]).filter(r=>str(r['كود المشروع'])!==code).concat(R.rows.map(r=>({...r,'أدخلها':st.user||''})));
+      logAct('رفع رسم متابعة','خرائط المتابعة',code+': '+f.name+' ('+R.rows.length+' عنصر)'); setDirty(true);
+      toast('تم تحويل الرسم: '+R.rows.length+' عنصر'+(R.dups?'، وتجاهل '+R.dups+' خط مكرر':'')+(R.empty.length?'، وطبقات فاضية: '+R.empty.join('، '):'')+'. راجع الخريطة ثم اضغط «حفظ».'); render();
+    }catch(err){ out.innerHTML='<div class="warn">تعذّرت قراءة الرسم: '+esc(err.message)+'</div>'; } };
   document.getElementById('fKmz').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const out=document.getElementById('kmzOut');
     try{ let txt; if(/\.kml$/i.test(f.name)) txt=await f.text(); else { txt=await kmzToKml(new Uint8Array(await f.arrayBuffer())); }
       const doc=new DOMParser().parseFromString(txt,'application/xml'); const pms=[...doc.getElementsByTagName('Placemark')];
-      const names=pms.map(p=>{ const n=p.getElementsByTagName('name')[0]; const c=p.getElementsByTagName('coordinates')[0]; const pts=c?c.textContent.trim().split(/\s+/).length:0; return [n?n.textContent:'(بدون اسم)',pts]; });
-      out.innerHTML='<div class="info">'+esc(f.name)+': '+pms.length+' عنصر على الخريطة.</div><div class="tw" style="max-height:40vh"><table><thead><tr><th>العنصر</th><th>عدد النقاط</th></tr></thead><tbody>'+names.slice(0,300).map(x=>'<tr><td>'+esc(x[0])+'</td><td class="n">'+x[1]+'</td></tr>').join('')+'</tbody></table></div>';
+      out.innerHTML='<div class="info">'+esc(f.name)+': '+pms.length+' عنصر.</div>';
     }catch(err){ out.innerHTML='<div class="warn">تعذّرت قراءة الملف: '+esc(err.message)+'</div>'; } };
 }
+
 async function kmzToKml(u8){ // KMZ = zip فيه doc.kml
   const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength); let i=0;
   while(i+30<=u8.length && dv.getUint32(i,true)===0x04034b50){ const method=dv.getUint16(i+8,true), csize=dv.getUint32(i+18,true), nlen=dv.getUint16(i+26,true), xlen=dv.getUint16(i+28,true);
