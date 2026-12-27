@@ -2366,7 +2366,9 @@ function vPrices(m){
 
 function vEmps(m){
   const code=st.ui.project, month=st.ui.month;
-  let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="ep">'+projectOptions(code)+'</select></label><label class="f">الشهر<input type="month" id="em" value="'+month+'"></label><button class="btn" id="bExpE">تصدير Excel</button><button class="btn" onclick="print()">طباعة / PDF</button></div>'+(window.cloudDownloadPayroll&&st.cloudMe&&['مدير النظام','الموارد البشرية'].includes(st.cloudMe['الدور'])&&st.cloudMe['صلاحية الرواتب']==='تعديل'?'<div class="row" style="margin-top:6px"><button class="btn" onclick="cloudDownloadPayroll()">تنزيل ملف الرواتب (Excel)</button><button class="btn primary" onclick="cloudUploadPayroll()">رفع ملف الرواتب المحدث</button></div><div class="muted">نزّل الملف، عدّل الرواتب أو الموظفين، ثم ارفعه. يظهر ملخص التغييرات قبل الحفظ، وتُحفظ نسخة احتياطية تلقائيًا.</div>':'')+'</div>';
+  let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="ep">'+projectOptions(code)+'</select></label><label class="f">الشهر<input type="month" id="em" value="'+month+'"></label><button class="btn" id="bExpE">تصدير Excel</button><button class="btn" onclick="print()">طباعة / PDF</button></div>'+(st.payBook?'<div class="row" style="margin-top:6px"><a class="btn primary" href="payroll.html" target="_blank" rel="noopener">فتح نظام الرواتب الكامل</a></div><div class="muted">بيانات الموظفين والحركات الشهرية والمسيرات والاعتماد وإغلاق الشهر تتم من نظام الرواتب الكامل. التعديل هناك يحدّث هذه الصفحة وتكلفة المشاريع.</div>':'')+'</div>';
+  h+=payPmCard(code,month);
+  if(st.cloudMe&&st.cloudMe['الدور']==='مدير المشروع'&&st.payPM&&(!st.pay||st.pay.limited)){ m.innerHTML=h; bind(); return; }
   if(st.pay&&st.pay.limited&&st.pay.summary){ const S2=st.pay.summary.filter(r=>!code||r.project_code===code); const months=[...new Set(S2.map(r=>r.month))].sort().reverse();
     h+='<div class="card"><h2>ملخص الرواتب'+(code?' · '+esc(code+' - '+projName(code)):'')+'</h2><div class="info">صلاحيتك على الرواتب «ملخص»: إجماليات لكل مشروع في كل شهر من غير تفاصيل الموظفين.</div><div class="tw"><table><thead><tr><th>الشهر</th><th>المشروع</th><th>عدد الموظفين</th><th>إجمالي المستحق</th><th>تأمينات المنشأة</th><th>الإضافي</th><th>المكافآت</th><th>صافي الرواتب</th></tr></thead><tbody>';
     S2.sort((a,b)=>a.month<b.month?1:a.month>b.month?-1:String(a.project_code).localeCompare(String(b.project_code))).forEach(r=>{ h+='<tr><td>'+esc(r.month)+'</td><td>'+esc(r.project_code||'بدون مشروع')+'</td><td class="n">'+fmt(r.emps)+'</td><td class="n">'+fmt(+r.gross,2)+'</td><td class="n">'+fmt(+r.gosi,2)+'</td><td class="n">'+fmt(+r.ot,2)+'</td><td class="n">'+fmt(+r.bonus,2)+'</td><td class="n">'+fmt(+r.net,2)+'</td></tr>'; });
@@ -2389,8 +2391,28 @@ function vEmps(m){
     const data=rows.map(r=>({'الرقم الوظيفي':r.id,'الاسم':r.name,'المهنة':r.job,'سعودي':r.saudi,'الأساسي':E.r2(r.basic),'السكن':E.r2(r.housing),'النقل':E.r2(r.transport),'بدلات أخرى':E.r2(r.other+r.comm+r.fuel),'الإجمالي الشهري':E.r2(r.gross),'تأمينات المنشأة':E.r2(r.gosi),'طريقة التأمينات':r.gosiSrc+' - '+r.gosiNote,'استحقاق الإجازة':E.r2(r.leave),'أيام الإجازة السنوية':r.leaveDays,'استحقاق نهاية الخدمة':E.r2(r.eos),'سنوات الخدمة':r.years===null?'غير مسجل':E.r2(r.years),'مكافآت المسير':E.r2(r.bonus),'ساعات الإضافي':r.otHours,'قيمة الإضافي':E.r2(r.otAmount),'مصدر الإضافي':r.otSrc,'التكلفة الشهرية الكاملة':E.r2(r.monthTotal),'تكلفة اليوم':E.r2(r.dailyWithOT),'تكلفة الساعة':E.r2(r.dailyWithOT/S.hoursPerDay)}));
     const ws=XLSX.utils.json_to_sheet(data,{header:cols}); cols.forEach((c,i)=>{ const a=XLSX.utils.encode_cell({r:0,c:i}); ws[a].s={fill:{fgColor:{rgb:'1F3864'}},font:{bold:true,color:{rgb:'FFFFFF'}},alignment:{wrapText:true,horizontal:'center'}}; }); ws['!cols']=cols.map(()=>({wch:16}));
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'موظفو المشروع'); downloadWb(wb,'موظفو_'+code+'_'+month+'.xlsx'); };
-  function bind(){ document.getElementById('ep').onchange=e=>{ st.ui.project=e.target.value; render(); }; document.getElementById('em').onchange=e=>{ st.ui.month=e.target.value; render(); }; }
+  function bind(){ document.getElementById('ep').onchange=e=>{ st.ui.project=e.target.value; render(); }; document.getElementById('em').onchange=e=>{ st.ui.month=e.target.value; render(); }; bindPm(); }
+  function bindPm(){ const b=document.getElementById('bPmX'); if(b) b.onclick=()=>payPmExport(code,month); }
 }
+// رواتب موظفي المشروع عن شهر (من نظام الرواتب): مدير المشروع اطلاع بس، والخصومات تضيفها الموارد البشرية
+const PM_COLS=[['name','الاسم'],['job','المهنة'],['totalWage','الراتب الشهري'],['days','أيام الاستحقاق'],['earnedWage','الراتب المستحق'],['otAmount','الإضافي'],['bonusAll','مكافآت وإضافات'],['gross','إجمالي المستحقات'],['absent','أيام الغياب'],['absenceDed','خصم الغياب'],['unpaid','أيام بدون راتب'],['unpaidDed','خصم بدون راتب'],['gosiEmp','التأمينات (حصة الموظف)'],['advanceDed','خصم السلف'],['otherAll','خصومات أخرى'],['totalDed','إجمالي الخصومات'],['net','صافي الراتب']];
+function payPmRows(code,month){ if(!st.payPM) return []; const codes=new Set([code].concat(str(((st.db&&st.db.projects||[]).find(x=>str(x['كود المشروع'])===code)||{})['أكواد الرواتب المرتبطة']).split(/[،,]/).map(x=>x.trim()).filter(Boolean)));
+  return st.payPM.rows.filter(r=>r.month===month&&(!code||codes.has(String(r.project_code||'')))).map(r=>{ const d=Object.assign({},r.data); d.bonusAll=(+d.bonus||0)+(+d.adjAdd||0); d.otherAll=(+d.otherDed||0)+(+d.adjDed||0); return d; }).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')); }
+function payPmCard(code,month){ if(!st.payPM) return '';
+  const rows=payPmRows(code,month), per=(st.payPM.periods||[]).find(p=>p.month===month), months=[...new Set(st.payPM.rows.map(r=>r.month))].sort().reverse();
+  const stt=per?per.status:(rows.length?'مسودة':''), tone=/مقفول/.test(stt)?'ok':'dirty';
+  let h='<div class="card"><h2>رواتب الشهر · '+esc(code?code+' - '+projName(code):'كل المشاريع')+' · '+esc(month)+'</h2>';
+  h+='<div class="row">'+(stt?'<span class="pill '+tone+'">'+esc(stt)+(per&&per.closed_at?' · '+esc(String(per.closed_at).slice(0,10)):'')+'</span>':'')+'<span class="muted">اختر الشهر من خانة «الشهر» فوق. الشهور المتاحة: '+esc(months.slice(0,12).join('، ')||'-')+'</span>'+(rows.length?'<button class="btn" id="bPmX">تصدير Excel</button>':'')+'</div>';
+  h+='<div class="info">للاطلاع فقط. الغياب والخصومات والاعتماد تسجلها الموارد البشرية في نظام الرواتب.'+(/مسودة/.test(stt)?' الشهر ده لسه ما اتعتمدش، فالأرقام ممكن تتغير.':'')+'</div>';
+  h+='<div class="tw"><table class="flt"><thead><tr>'+PM_COLS.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach(r=>{ h+='<tr>'+PM_COLS.map((c,i)=>i<2?'<td>'+esc(r[c[0]]||'')+'</td>':'<td class="n">'+fmt(+r[c[0]]||0,['days','absent','unpaid'].includes(c[0])?0:2)+'</td>').join('')+'</tr>'; });
+  if(!rows.length) h+='<tr><td colspan="'+PM_COLS.length+'" class="empty">لا توجد رواتب لهذا المشروع في '+esc(month)+'.</td></tr>';
+  const sm=k=>rows.reduce((s,r)=>s+(+r[k]||0),0);
+  h+='</tbody>'+(rows.length?'<tfoot><tr><td colspan="2">الإجمالي ('+rows.length+' موظف)</td>'+PM_COLS.slice(2).map(c=>'<td class="n">'+fmt(sm(c[0]),['days','absent','unpaid'].includes(c[0])?0:2)+'</td>').join('')+'</tr></tfoot>':'')+'</table></div></div>';
+  return h; }
+function payPmExport(code,month){ const rows=payPmRows(code,month); const cols=PM_COLS.map(c=>c[1]); const data=rows.map(r=>{ const o={}; PM_COLS.forEach(c=>{ o[c[1]]=['name','job'].includes(c[0])?(r[c[0]]||''):E.r2(+r[c[0]]||0); }); return o; });
+  const ws=XLSX.utils.json_to_sheet(data,{header:cols}); cols.forEach((c,i)=>{ const a=XLSX.utils.encode_cell({r:0,c:i}); ws[a].s={fill:{fgColor:{rgb:'1F3864'}},font:{bold:true,color:{rgb:'FFFFFF'}},alignment:{wrapText:true,horizontal:'center'}}; }); ws['!cols']=cols.map((c,i)=>({wch:i<2?24:14}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'رواتب '+month); downloadWb(wb,'رواتب_'+(code||'كل_المشاريع')+'_'+month+'.xlsx'); }
 function empDetail(r){ const S=st.pay.S; const L=(a,b)=>'<tr><td>'+a+'</td><td class="n">'+b+'</td></tr>';
   document.getElementById('dlgBody').innerHTML='<h2 style="margin-top:0;color:#1F3864">'+esc(r.name)+'</h2><p class="muted">'+esc(r.id+' · '+r.job+' · '+(r.saudi==='نعم'?'سعودي':'غير سعودي'))+'</p><table>'+
   L('الأساسي',fmt(r.basic,2))+L('السكن',fmt(r.housing,2))+L('النقل',fmt(r.transport,2))+L('بدلات أخرى',fmt(r.other+r.comm+r.fuel,2))+L('<b>الإجمالي الشهري</b>','<b>'+fmt(r.gross,2)+'</b>')+
@@ -2507,6 +2529,8 @@ const normRole = r => ROLE_NEW[r] || r || 'عرض فقط';
 // الرواتب صلاحية مستقلة: مدير النظام والموارد البشرية والمالية، أو اللي معاه «قراءة/تعديل» في صلاحية الرواتب
 const payRead = me => ['مدير النظام','الموارد البشرية','الإدارة المالية'].includes(normRole(me.role)) || ['قراءة','تعديل'].includes(me.payroll) || (me.payroll===undefined && normRole(me.role)==='مهندس تخطيط وتكاليف');
 const payWrite = me => ['مدير النظام','الموارد البشرية'].includes(normRole(me.role)) || me.payroll==='تعديل';
+// ملف الرواتب الكامل: مدير النظام، أو الموارد البشرية بصلاحية «تعديل» (زي pc_payroll_book في القاعدة)
+const payBook = me => normRole(me.role)==='مدير النظام' || (normRole(me.role)==='الموارد البشرية' && me.payroll==='تعديل');
 let HAS_VER = true; // رقم الإصدار (بعد تحديث القاعدة 27-12)
 const EMP_KEEP = ['الرقم الوظيفي','اسم الموظف','المهنة','كود المشروع','الحالة','سعودي؟','الجنسية','تاريخ التعيين','نظام التأمينات','الراتب الأساسي','بدل السكن','بدل النقل','بدل اتصالات','بدل محروقات','بدلات أخرى'];
 const RUN_KEEP = ['الشهر','الرقم الوظيفي','كود المشروع','تأمينات (حصة المنشأة)','قيمة الإضافي','ساعات الإضافي','مكافآت','إجمالي المستحق','صافي الراتب','أيام العمل'];
@@ -2584,6 +2608,9 @@ async function load(){
     st.pay = { employees: dir.map(d=>({'الرقم الوظيفي':d.emp_no,'اسم الموظف':d.name,'المهنة':d.job,'كود المشروع':d.project_code})), runRows: [], S: Sset, projects: [], limited: true };
     if(me.payroll==='ملخص' || normRole(me.role)==='المدير الفني'){ try{ st.pay.summary = await api('/rest/v1/rpc/pc_payroll_summary',{method:'POST',json:{}}) || []; }catch(e){ st.pay.summary = null; } }
   }
+  // ملف الرواتب الكامل (صفحة payroll.html) وملخص مدير المشروع: رواتب وأيام غياب وخصومات موظفي مشروعه، اطلاع بس
+  st.payBook = payBook(me); st.payPM = null;
+  if(st.payBook || normRole(me.role)==='مدير المشروع'){ try{ const rows = await getAll('payroll_pm','select=month,project_code,data&order=month'); let per=[]; try{ per = await getAll('payroll_periods','select=*&order=month'); }catch(e){} st.payPM = { rows, periods: per }; }catch(e){ st.payPM = null; } }
   if(!st.ui.project || !canSee(st.ui.project)){ const p = db.projects.find(x=>canSee(str(x['كود المشروع']))); st.ui.project = p ? str(p['كود المشروع']) : ''; }
 }
 
@@ -2751,7 +2778,7 @@ async function start(){
 function afterLogin(){
   const role=st.cloudMe['الدور'], admin=role==='مدير النظام', pw=S.me&&payWrite(S.me);
   const f=document.querySelector('header .files');
-  f.innerHTML='<span class="pill">'+esc(st.cloudMe['الاسم'])+' · '+esc(role)+'</span>'+(admin?'<button class="btn" id="bUpX">رفع قاعدة إكسل</button>':'')+(pw&&['مدير النظام','الموارد البشرية'].includes(role)?'<button class="btn" id="bDlP">تنزيل ملف الرواتب</button><button class="btn" id="bUpP">رفع ملف الرواتب</button>':'')+(admin&&HAS_VER?'<button class="btn" id="bAudit">السجل والنسخ الاحتياطية</button>':'')+'<button class="btn" id="bExportX">تنزيل نسخة إكسل</button>'+(!['عرض فقط','الإدارة التنفيذية','الموارد البشرية'].includes(role)?'<button class="btn primary" id="bSave">حفظ</button>':'')+'<button class="btn" id="bPw">تغيير كلمة السر</button><button class="btn" id="bOut">خروج</button>';
+  f.innerHTML='<span class="pill">'+esc(st.cloudMe['الاسم'])+' · '+esc(role)+'</span>'+(admin?'<button class="btn" id="bUpX">رفع قاعدة إكسل</button>':'')+(S.me&&payBook(S.me)?'<a class="btn" id="bPayBook" href="payroll.html" target="_blank" rel="noopener">نظام الرواتب الكامل</a>':'')+(admin&&HAS_VER?'<button class="btn" id="bAudit">السجل والنسخ الاحتياطية</button>':'')+'<button class="btn" id="bExportX">تنزيل نسخة إكسل</button>'+(!['عرض فقط','الإدارة التنفيذية','الموارد البشرية'].includes(role)?'<button class="btn primary" id="bSave">حفظ</button>':'')+'<button class="btn" id="bPw">تغيير كلمة السر</button><button class="btn" id="bOut">خروج</button>';
   if(document.getElementById('bUpX')) document.getElementById('bUpX').onclick=window.cloudImportExcel;
   if(document.getElementById('bUpP')) document.getElementById('bUpP').onclick=window.cloudUploadPayroll;
   if(document.getElementById('bDlP')) document.getElementById('bDlP').onclick=window.cloudDownloadPayroll;
