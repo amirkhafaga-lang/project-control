@@ -1549,11 +1549,45 @@ function vBoard(m){ const d=st.ui.pfDate||today(); const BP=userList('مشاري
   const di=document.getElementById('rbD'); if(di) di.onchange=e=>{ st.ui.pfDate=e.target.value; render(); };
   const ep=document.getElementById('rbExpP'); if(ep) ep.onchange=e=>{ RB.expP=e.target.value; render(); }; }
 
+// موقف التصاريح وأوامر العمل في صفحة أوامر العمل والمستخلصات (نفس بيانات سجل التصاريح، مش نسخة)
+function permitCtr(o){ const t=[o.r&&o.r['ملاحظات'],...(st.db.permitProg||[]).filter(x=>str(x['رقم التصريح'])===o.no).map(x=>x['ملاحظات'])].map(str).join(' · '); const m=t.match(/المقاول:\s*([^·]+)/); return m?m[1].trim():''; }
+function permitState(o){ const s=str(o.r&&o.r['الحالة']); if(s) return s; return o.overall>=0.999?'مكتمل':o.overall>0?'جاري':'صادر'; }
+function woPermitsCard(code,d){
+  const PS=permitStats(code,d); if(!PS.length) return '';
+  const pc=v=>v==null||!isFinite(v)?'-':fmt(v*100,1)+'%'; const SG=permitStages(code); const last=SG.list[SG.list.length-1];
+  const cnt={}; PS.forEach(o=>{ const s=permitState(o); cnt[s]=(cnt[s]||0)+1; });
+  const tl=PS.reduce((t,o)=>t+(o.base||o.len||0),0), tdone=PS.reduce((t,o)=>t+(o.d[last]||0),0);
+  const ok=PS.filter(o=>(o.base||o.len)>0); const avg=ok.length?ok.reduce((t,o)=>t+(o.overall||0)*(o.base||o.len),0)/ok.reduce((t,o)=>t+(o.base||o.len),0):null;
+  let h='<div class="card"><h2>التصاريح وموقف كل تصريح</h2><div class="kpis">'+
+    '<div class="kpi b"><div class="l">عدد التصاريح</div><div class="v">'+PS.length+'</div><div class="muted" style="font-size:11px">'+Object.entries(cnt).map(([k,v])=>esc(k)+' '+v).join(' · ')+'</div></div>'+
+    '<div class="kpi o"><div class="l">أطوال التصاريح</div><div class="v">'+fmt(tl)+' م</div></div>'+
+    '<div class="kpi g"><div class="l">نسبة الإنجاز (مرجحة بالطول)</div><div class="v">'+pc(avg)+'</div></div>'+
+    '<div class="kpi '+(tl-tdone>0?'o':'g')+'"><div class="l">المتبقي حتى '+esc(last)+'</div><div class="v">'+fmt(Math.max(0,tl-tdone))+' م</div></div></div>';
+  h+='<div class="tw"><table><thead><tr><th>رقم التصريح</th><th>الخط</th><th>الحي</th><th>المقاول</th><th>طول التصريح</th><th>الطول الفعلي</th><th>آخر مرحلة</th><th>نسبة الإنجاز</th><th>المتبقي حتى '+esc(last)+'</th><th>انتهاء التصريح</th><th>الحالة</th><th>موقف التنفيذ</th></tr></thead><tbody>'+
+    PS.map(o=>{ const L=o.base||o.len; const r=o.r||{}; const end=r['تاريخ انتهاء التمديد']||r['تاريخ الانتهاء']||''; const st2=permitState(o);
+      const late=end&&str(end).slice(0,10)<d&&st2!=='مكتمل'&&st2!=='مرفوض';
+      return '<tr'+(st2==='مرفوض'?' class="muted"':'')+'><td><b dir="ltr">'+esc(o.no)+'</b></td><td dir="ltr">'+esc(o.line)+'</td><td>'+esc(str(r['الزون / الحي']))+'</td><td>'+esc(permitCtr(o))+'</td><td class="n">'+fmt(o.len,2)+'</td><td class="n">'+(o.base?fmt(o.base,2):'-')+'</td><td>'+esc(o.stage||'لم يبدأ')+'</td><td class="n">'+pc(o.overall)+'</td><td class="n">'+(L>0?fmt(Math.max(0,L-(o.d[last]||0)),2):'-')+'</td><td dir="ltr">'+esc(str(end).slice(0,10)||'-')+(late?' <span class="tag r">منتهي ولم يكتمل</span>':'')+'</td><td>'+esc(st2)+'</td><td style="font-size:12px">'+esc(o.note)+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+    '<p class="muted">المصدر: سجل التصاريح وآخر بيان إنجاز لكل تصريح، وما بعده من التقارير اليومية. التفاصيل والتعديل في «الشبكات والخطوط».</p></div>';
+  return h; }
+function woOverview(d){
+  const pc=v=>v==null||!isFinite(v)?'-':fmt(v*100,1)+'%'; const lim=!!(st.pay&&st.pay.limited)||curRole()==='مهندس الموقع';
+  const rows=st.db.projects.filter(p=>canSee(str(p['كود المشروع']))).map(p=>{ const c=str(p['كود المشروع']);
+    const W=woGroups(c).filter(o=>o.status!=='ملغي'&&(!o.s||o.s<=d)); const PS=permitStats(c,d);
+    if(!W.length&&!PS.length) return null;
+    const ws={}; W.forEach(o=>ws[o.status]=(ws[o.status]||0)+1); const wv=W.reduce((t,o)=>t+o.v,0), we=W.reduce((t,o)=>t+o.ve,0); const wc=W.filter(o=>o.cert).length;
+    const ps={}; PS.forEach(o=>{ const s=permitState(o); ps[s]=(ps[s]||0)+1; }); const ok=PS.filter(o=>(o.base||o.len)>0); const tl=ok.reduce((t,o)=>t+(o.base||o.len),0);
+    return {c,n:str(p['اسم المشروع']),W,ws,wv,we,wc,PS,ps,pp:tl?ok.reduce((t,o)=>t+(o.overall||0)*(o.base||o.len),0)/tl:null}; }).filter(Boolean);
+  if(!rows.length) return '';
+  const j=o=>Object.entries(o).map(([k,v])=>esc(k)+' '+v).join(' · ')||'-';
+  return '<div class="card"><h2>موقف أوامر العمل والتصاريح في كل المشاريع</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>أوامر العمل</th><th>موقفها</th>'+(lim?'':'<th>قيمة الأوامر</th><th>المنفذ فيها</th>')+'<th>نسبة التنفيذ</th><th>دخلت مستخلص</th><th>التصاريح</th><th>موقفها</th><th>إنجاز التصاريح</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td><a href="#" data-wop="'+esc(r.c)+'"><b>'+esc(r.c)+'</b></a> <span class="muted">'+esc(r.n).slice(0,40)+'</span></td><td class="n">'+(r.W.length||'-')+'</td><td style="font-size:12px">'+(r.W.length?j(r.ws):'-')+'</td>'+(lim?'':'<td class="n">'+(r.W.length?fmt(r.wv):'-')+'</td><td class="n">'+(r.W.length?fmt(r.we):'-')+'</td>')+'<td class="n">'+(r.W.length?pc(r.wv?r.we/r.wv:null):'-')+'</td><td class="n">'+(r.W.length?r.wc+' من '+r.W.length:'-')+'</td><td class="n">'+(r.PS.length||'-')+'</td><td style="font-size:12px">'+(r.PS.length?j(r.ps):'-')+'</td><td class="n">'+(r.PS.length?pc(r.pp):'-')+'</td></tr>').join('')+
+    '</tbody></table></div><p class="muted">اضغط على كود المشروع لعرض تفاصيله. المشاريع اللي مفيهاش أوامر عمل ولا تصاريح مسجلة مش ظاهرة هنا.</p></div>'; }
 function vWO(m){
   const code=st.ui.project; const d=st.ui.woDate||today(); const mg=isHead(); const lim=!!(st.pay&&st.pay.limited)||curRole()==='مهندس الموقع';
   const dl=x=>'<span dir="ltr">'+esc(String(x||'-').slice(0,10))+'</span>'; const pc=v=>v==null||!isFinite(v)?'-':fmt(v*100,1)+'%';
   let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="wp">'+projectOptions(code)+'</select></label><label class="f">حتى تاريخ<input type="date" id="wd" value="'+esc(d)+'"></label></div><p class="muted">أوامر العمل الصادرة من المالك (الأمانة)، والمستخلصات المقدمة، وتوريدات المواد بأوامر الشراء، والأداء الشهري مقابل الخطة. البيانات من آخر تقرير أسبوعي محمّل، وتُعدَّل من الجداول أدناه.</p></div>';
-  if(!code){ m.innerHTML=h+'<div class="card warn">اختر مشروعًا.</div>'; bindWO(); return; }
+  h+=woOverview(d);
+  if(!code){ m.innerHTML=h+'<div class="card warn">اختر مشروعًا.</div>'; bindWO(); m.querySelectorAll('[data-wop]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); st.ui.project=a.dataset.wop; render(); }); return; }
   const W=woGroups(code).sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.no<b.no?-1:1).filter(o=>!o.s||o.s<=d); const live=W.filter(o=>o.status!=='ملغي');
   const tv=live.reduce((t,o)=>t+o.v,0), te=live.reduce((t,o)=>t+o.ve,0); const nDone=live.filter(o=>o.status==='منتهي').length, nNew=live.filter(o=>o.status==='جديد').length;
   const over=live.filter(o=>o.v&&o.ve>o.v*1.0001), late=live.filter(o=>o.e&&o.e<d&&o.status!=='منتهي'&&o.v&&o.ve<o.v*0.999);
@@ -1576,6 +1610,7 @@ function vWO(m){
         return '<tr'+(o.status==='ملغي'?' class="muted"':'')+'><td><b>'+esc(o.no)+'</b></td><td>'+esc(o.type)+'</td><td>'+dl(o.s)+'</td><td>'+dl(o.e)+'</td><td>'+esc(o.seg||o.loc).slice(0,60)+'</td><td class="n">'+o.items.length+'</td>'+(lim?'':'<td class="n">'+fmt(o.v)+'</td><td class="n">'+fmt(o.ve)+'</td>')+'<td class="n">'+pc(r)+'</td><td class="n">'+pc(pl)+'</td><td>'+esc(o.status)+'</td><td>'+esc(o.cert)+'</td><td>'+flag+'</td></tr>'; }).join('')+'</tbody></table></div>';
     const noCert=live.filter(o=>!o.cert&&o.ve>0); if(!lim&&noCert.length) h+='<div class="info">'+noCert.length+' أمر عمل يوجد بها منفذ بقيمة '+fmt(noCert.reduce((t,o)=>t+o.ve,0))+' ولم تدخل في مستخلص بعد.</div>';
     h+='</div>'; }
+  h+=woPermitsCard(code,d);
   if(!lim){
     const CS=st.db.ownerCertSum.filter(r=>str(r['كود المشروع'])===code).sort((a,b)=>num(a['رقم المستخلص'])-num(b['رقم المستخلص']));
     if(CS.length){ const ok=r=>/صرف/.test(str(r['الحالة']))?'paid':/(تم\s*الاعتماد|معتمد)/.test(str(r['الحالة']))&&!/انتظار/.test(str(r['الحالة']))?'ok':'wait';
@@ -1597,7 +1632,7 @@ function vWO(m){
         rowsM.map(x=>{ const spi=x.cum?x.ev/x.cum:null; return '<tr><td>'+dl(x.upto)+(x.upto<x.e?' <span class="muted">(حتى اليوم)</span>':'')+'</td><td class="n">'+fmt(x.mp)+'</td><td class="n">'+fmt(x.cum)+'</td><td class="n">'+fmt(x.mEv)+'</td><td class="n">'+fmt(x.ev)+'</td><td class="n '+(spi!=null&&spi<1?'neg':'pos')+'">'+(spi!=null?fmt(spi,2):'-')+'</td></tr>'; }).join('')+'</tbody></table></div><p class="muted">يُحتسب المنفذ في الشهر حسب تاريخ تسجيله، لذا تظهر الأرصدة الافتتاحية والتسويات في شهرها. المخطط من «الخطة الشهرية» (Budgeted Cost من P6).</p><details><summary>تعديل الخطة الشهرية</summary><div id="tMP"></div></details></div>'; }
   }
   h+='<div class="card"><details'+(W.length?'':' open')+'><summary><b>جدول أوامر العمل (بند بند)</b></summary><div id="tWO"></div></details></div>';
-  m.innerHTML=h; bindWO();
+  m.innerHTML=h; bindWO(); m.querySelectorAll('[data-wop]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); st.ui.project=a.dataset.wop; render(); });
   editTable(document.getElementById('tWO'),'workOrders',r=>str(r['كود المشروع'])===code,{'كود المشروع':code,'الحالة':'جديد'},{readonly:['كود المشروع'],locked:!mg});
   if(document.getElementById('tSU')) editTable(document.getElementById('tSU'),'supplies',r=>str(r['كود المشروع'])===code,{'كود المشروع':code},{readonly:['كود المشروع'],locked:!mg});
   if(document.getElementById('tMP')) editTable(document.getElementById('tMP'),'monthPlan',r=>str(r['كود المشروع'])===code,{'كود المشروع':code},{readonly:['كود المشروع'],locked:!mg});
