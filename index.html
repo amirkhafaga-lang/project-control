@@ -112,6 +112,70 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .rb details>summary{cursor:pointer;color:var(--tl);font-weight:600;margin:6px 0}
 .rb .alert{background:var(--amb);border:1px solid #efd9b0;color:#7a4f0c;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12.5px}
 @media(max-width:820px){.rb .two{grid-template-columns:1fr}.rb .br{grid-template-columns:120px 1fr}}
+/* ===== تصميم 2: لوحة متابعة المشاريع ===== */
+.rb{--nv:#0b2540;--nv2:#123a5e;--tl:#0f8a8f;--tl2:#14b3b0;--ln:#e3e9f0;--mu:#64768a;--gr:#16a06a;--grb:#e5f6ee;--am:#d08a19;--amb:#fdf3e2;--rd:#d24b40;--rdb:#fdeceb;--bl:#2d6fb8;--blb:#e8f1fc;--bg2:#f4f7fb;--sh:0 1px 2px rgba(11,37,64,.06),0 8px 24px rgba(11,37,64,.07);font-size:13.5px}
+.rb .rbtop{position:relative;overflow:hidden;background:radial-gradient(circle at 12% -20%,rgba(20,179,176,.45),transparent 45%),radial-gradient(circle at 90% 130%,rgba(45,111,184,.5),transparent 50%),linear-gradient(135deg,#0b2540,#143f66);border-radius:18px 18px 0 0;padding:18px 20px}
+.rb .rbtop h2{font-size:21px;letter-spacing:-.2px}
+.rb .rbtabs{background:#143f66;border-radius:0 0 18px 18px;padding:4px 8px;gap:4px;scrollbar-width:none}
+.rb .rbtabs::-webkit-scrollbar{display:none}
+.rb .rbtab{border-radius:10px;border-bottom:0;margin:4px 0;padding:9px 14px}
+.rb .rbtab.on{background:#fff;color:#0b2540;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.rb .k{border-radius:16px;border-color:#e8eef4}
+.rb .sec{border-radius:16px;border-color:#e8eef4}
+.rb .sec>h3{background:#fff;font-size:14.5px;padding:14px 18px 10px;border-bottom:0;display:flex;align-items:center;gap:8px}
+.rb .sec>h3::before{content:"";width:4px;height:16px;border-radius:3px;background:linear-gradient(var(--tl2),var(--tl))}
+.rb .sec .bd{padding:6px 18px 16px}
+.rb table.t thead th{background:#f1f5f9;color:#33475b;border-bottom:2px solid #dbe3ec}
+.rb table.t tbody tr:nth-child(even){background:#fafcfe}
+.rb table.t tr.tot td{background:#eef3f8;border-top:2px solid #0b2540}
+/* الهيرو */
+.rb .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:16px}
+.rb .hcard{background:linear-gradient(135deg,#0b2540,#164a77);color:#fff;border-radius:20px;padding:20px;position:relative;overflow:hidden;box-shadow:var(--sh)}
+.rb .hcard::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;left:-80px;bottom:-140px;background:radial-gradient(rgba(20,179,176,.5),transparent 65%)}
+.rb .hcard .hl{font-size:12px;opacity:.75}.rb .hcard .hv{font-size:34px;font-weight:800;letter-spacing:-1px;margin:2px 0 2px;font-variant-numeric:tabular-nums}
+.rb .hcard .hu{font-size:13px;opacity:.85}
+.rb .hcard .hs{display:flex;gap:18px;margin-top:16px;flex-wrap:wrap;position:relative;z-index:1}
+.rb .hcard .hs div{min-width:90px}.rb .hcard .hs b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.rb .hcard .hs span{font-size:11px;opacity:.75}
+.rb .funnel{background:#fff;border-radius:20px;padding:16px 18px;box-shadow:var(--sh);border:1px solid #e8eef4}
+.rb .funnel h4{margin:0 0 10px;font-size:13.5px;color:#0b2540}
+.rb .fr{margin:9px 0}.rb .fr .ft{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}.rb .fr .ft b{font-variant-numeric:tabular-nums}
+.rb .fr .fb{height:12px;border-radius:8px;background:#eef2f7;overflow:hidden}.rb .fr .fb i{display:block;height:100%;border-radius:8px}
+/* كروت المؤشرات */
+.rb .kg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.rb .kc{background:#fff;border:1px solid #e8eef4;border-radius:16px;padding:14px;box-shadow:var(--sh);display:flex;gap:12px;align-items:center}
+.rb .kc .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.rb .kc .ic svg{width:22px;height:22px}
+.rb .kc .kl{font-size:11.5px;color:var(--mu)}.rb .kc .kv{font-size:19px;font-weight:800;color:#0b2540;font-variant-numeric:tabular-nums}.rb .kc .kn{font-size:10.5px;color:var(--mu)}
+/* التنبيهات */
+.rb .alr{display:flex;flex-direction:column;gap:8px}
+.rb .al{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.55}
+.rb .al .d{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.rb .al.r{background:var(--rdb)}.rb .al.r .d{background:var(--rd)}.rb .al.a{background:var(--amb)}.rb .al.a .d{background:var(--am)}.rb .al.b{background:var(--blb)}.rb .al.b .d{background:var(--bl)}
+.rb .al b{color:#0b2540}
+/* كروت المشاريع */
+.rb .pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-bottom:16px}
+.rb .pc{background:#fff;border:1px solid #e8eef4;border-radius:18px;padding:16px;box-shadow:var(--sh);position:relative;overflow:hidden;cursor:pointer;transition:transform .15s}
+.rb .pc:hover{transform:translateY(-2px)}
+.rb .pc::before{content:"";position:absolute;top:0;right:0;left:0;height:4px;background:var(--c,var(--tl))}
+.rb .pc .ph1{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.rb .pc .pn{font-weight:700;font-size:14px;color:#0b2540;line-height:1.4}.rb .pc .po{font-size:11px;color:var(--mu);margin-top:2px}
+.rb .pc .ring{flex:none}
+.rb .pc .bars{margin:12px 0 10px}
+.rb .pc .bl{display:grid;grid-template-columns:54px 1fr 44px;gap:8px;align-items:center;font-size:11px;color:var(--mu);margin:5px 0}
+.rb .pc .bl .tr{height:9px;border-radius:6px;background:#eef2f7;overflow:hidden}.rb .pc .bl .tr i{display:block;height:100%;border-radius:6px}
+.rb .pc .bl b{font-size:11.5px;color:#0b2540;text-align:left;font-variant-numeric:tabular-nums}
+.rb .pc .pm{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-top:1px dashed #e3e9f0;padding-top:10px}
+.rb .pc .pm div{font-size:10.5px;color:var(--mu)}.rb .pc .pm b{display:block;font-size:13px;color:#0b2540;font-variant-numeric:tabular-nums}
+.rb .pc .pf{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.rb .chip{font-size:10.5px;padding:3px 9px;border-radius:20px;background:#f1f5f9;color:#33475b;font-weight:600}
+.rb .chip.g{background:var(--grb);color:var(--gr)}.rb .chip.a{background:var(--amb);color:#a86a0c}.rb .chip.r{background:var(--rdb);color:var(--rd)}.rb .chip.b{background:var(--blb);color:var(--bl)}
+.rb .pa{display:grid;grid-template-columns:118px 1fr 70px;gap:10px;align-items:center;margin:9px 0}.rb .pa .nm{font-size:12px;font-weight:600;color:#0b2540;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rb .pa .tt{display:flex;flex-direction:column;gap:3px}.rb .pa .tr{height:8px;border-radius:6px;background:#eef2f7;overflow:hidden}.rb .pa .tr i{display:block;height:100%;border-radius:6px}.rb .pa .vv{display:flex;flex-direction:column;font-size:11px;line-height:1.25;text-align:left;font-variant-numeric:tabular-nums}.rb .pa .vv span{color:#64768a}
+.rb .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+.rb .shd{font-size:15px;font-weight:800;color:#0b2540;margin:6px 2px 10px;display:flex;align-items:center;gap:8px}
+.rb .shd small{font-weight:500;color:var(--mu);font-size:11.5px}
+@media(max-width:900px){.rb .hero,.rb .grid2{grid-template-columns:1fr}.rb .kg{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.rb .rbtop{padding:14px}.rb .rbtop h2{font-size:18px}.rb .hcard{padding:16px;border-radius:18px}.rb .hcard .hv{font-size:28px}.rb .kg{gap:8px}.rb .kc{padding:10px;gap:8px;flex-direction:column;align-items:flex-start}.rb .kc .ic{width:34px;height:34px;border-radius:10px}.rb .kc .kv{font-size:16px}.rb .pg{grid-template-columns:1fr}.rb .sec .bd{padding:6px 12px 14px}.rb .br{grid-template-columns:96px 1fr}}
+@media print{.rb .hcard,.rb .pc::before,.rb .fr .fb i,.rb .pc .bl .tr i,.rb .al,.rb .kc .ic,.rb .chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rb .pc,.rb .kc,.rb .funnel{box-shadow:none;break-inside:avoid}.rb .pg{grid-template-columns:repeat(2,1fr)}}
 @media print{.rb .rbtabs{display:none}.rb .sec,.rb .k{box-shadow:none;break-inside:avoid}.rb table.t thead th{background:#0f2b46!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rb .rbtop,.rb .fl,.rb .pb>span,.rb .k::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 </style>
@@ -627,8 +691,10 @@ function render(){ const m=document.getElementById('main'); userSelect(); const 
 // ---------- الدخول التجريبي والصلاحيات ----------
 function curUser(){ if(st.cloudMe) return st.cloudMe; if(!st.db||!st.loginAs) return null; return st.db.users.find(u=>str(u['اسم المستخدم'])===st.loginAs)||null; }
 function curRole(){ const u=curUser(); return u?(str(u['الدور'])||'عرض فقط'):'مدير'; }
-function allowedTabs(){ const all=[...document.querySelectorAll('#nav button')].map(b=>b.dataset.tab); const t=ROLE_TABS[curRole()]; return (t?all.filter(x=>t.includes(x)):all).filter(x=>x!=='issues'||isHead()); }
-function canSee(code){ const u=curUser(); if(!u) return true; const a=str(u['المشاريع المسموحة']).trim(); if(!a||a==='الكل') return true; return a.split(/[،,\s]+/).map(x=>x.trim()).filter(Boolean).includes(code); }
+function userList(k){ const u=curUser(); return u?str(u[k]).split(/[،,\s]+/).map(x=>x.trim()).filter(Boolean):[]; }
+function isDemo(code){ return /^DEMO-/.test(String(code||'')); }
+function allowedTabs(){ const all=[...document.querySelectorAll('#nav button')].map(b=>b.dataset.tab); const ut=userList('الشاشات'); const t=ut.length?ut:ROLE_TABS[curRole()]; return (t?all.filter(x=>t.includes(x)):all).filter(x=>x!=='issues'||isHead()); }
+function canSee(code){ const u=curUser(); if(!u) return true; const bp=userList('مشاريع اللوحة'); if(bp.length) return bp.includes(code); const a=str(u['المشاريع المسموحة']).trim(); if(!a||a==='الكل') return true; return a.split(/[،,\s]+/).map(x=>x.trim()).filter(Boolean).includes(code); }
 function userSelect(){ const s=document.getElementById('selUser'); if(!s) return; const us=st.db?st.db.users.filter(u=>str(u['اسم المستخدم'])&&str(u['الحالة'])!=='موقوف'):[];
   s.innerHTML='<option value="">مدير النظام (كل الصلاحيات)</option>'+us.map(u=>{ const n=str(u['اسم المستخدم']); return '<option value="'+esc(n)+'"'+(n===st.loginAs?' selected':'')+'>'+esc(n+' - '+str(u['الدور']))+'</option>'; }).join('');
   s.onchange=()=>{ st.loginAs=s.value; const u=curUser(); if(u&&!st.user){ st.user=str(u['الاسم'])||st.loginAs; } render(); }; }
@@ -987,7 +1053,7 @@ async function mergeProjectFiles(){ const files=await pickMany(); if(!files.leng
 
 function vPortfolio(m){
   const d=st.ui.pfDate||today(); const dl=x=>'<span dir="ltr">'+esc(String(x||'-').slice(0,10))+'</span>'; const pc=v=>v==null||!isFinite(v)?'-':fmt(v*100,1)+'%';
-  const ps=st.db.projects.filter(p=>str(p['كود المشروع'])&&canSee(str(p['كود المشروع'])));
+  const ps=st.db.projects.filter(p=>str(p['كود المشروع'])&&!isDemo(str(p['كود المشروع']))&&canSee(str(p['كود المشروع'])));
   const onProg=ps.filter(p=>boqOf(str(p['كود المشروع'])).length), rest=ps.filter(p=>!boqOf(str(p['كود المشروع'])).length);
   // التكلفة والمنفذ شهر بشهر (الهامش بيتحسب بس للشهور اللي فيها تكلفة ومنفذ مع بعض)
   const cds=allDates(); const first=cds.length&&cds[0]<=d?cds[0]:d; const byM={};
@@ -1084,7 +1150,7 @@ function rbSCurve(I,d){ const c=I.c; const end=I.e||d; const ms=rbMonths(I.s, en
   const step=Math.ceil(pts.length/12); pts.forEach((p,i)=>{ if(i%step===0||i===pts.length-1) g+='<text x="'+x(i)+'" y="'+(H-12)+'" font-size="10" text-anchor="middle" fill="#5f7386">'+p.m.slice(2).replace('-','/')+'</text>'; });
   const ti=pts.findIndex(p=>p.me>=d); if(ti>=0) g+='<line x1="'+x(ti)+'" x2="'+x(ti)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#c9463c" stroke-dasharray="3 3"/><text x="'+x(ti)+'" y="'+(T+10)+'" font-size="10" fill="#c9463c" text-anchor="middle">اليوم</text>';
   return '<div class="lg"><span><i style="background:#9db4c8"></i>المخطط التراكمي</span><span><i style="background:#0e7c86"></i>المنفذ التراكمي</span><span><i style="background:#c9821b"></i>المستخلصات التراكمية</span><span style="margin-right:auto">بالمليون ريال بدون ضريبة</span></div><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;direction:ltr">'+g+line('pv','#9db4c8',true)+line('cs','#c9821b')+line('ev','#0e7c86')+'</svg>'; }
-function rbOverview(d,Is,C){ const CR=rbCostRep(); const T=k=>Is.reduce((s,I)=>s+(num(I[k])||0),0); const tcv=T('cv'), tev=Is.reduce((s,I)=>s+(I.P.ev||0),0), tct=T('cert');
+function rbOverviewOld(d,Is,C){ const CR=rbCostRep(); const T=k=>Is.reduce((s,I)=>s+(num(I[k])||0),0); const tcv=T('cv'), tev=Is.reduce((s,I)=>s+(I.P.ev||0),0), tct=T('cert');
   let h='<div class="ptitle">نظرة عامة على المشاريع</div><div class="psub">الأرقام بدون ضريبة القيمة المضافة · حتى '+d+'</div><div class="kp">'+
    rbK('عدد المشاريع',fmt(Is.length),'n',Is.filter(I=>I.done).length+' منتهي · '+Is.filter(I=>!I.done).length+' جاري')+rbK('إجمالي قيم العقود',fmt(tcv),'b')+rbK('قيمة الأعمال المنفذة',fmt(tev),'g',rbPct(tcv?tev/tcv:null)+' من العقود')+
    rbK('المستخلصات المعتمدة',fmt(tct),'',rbPct(tcv?tct/tcv:null)+' من العقود')+rbK('أعمال منفذة لسه ما اتفوترتش',fmt(Math.max(0,tev-tct)),'a')+rbK('مشاريع متأخرة',fmt(Is.filter(I=>I.st0==='r'||I.st0==='a').length),'r',Is.filter(I=>I.late).map(I=>esc(I.name.slice(0,18))+': '+I.late+' يوم').join(' · '))+'</div>';
@@ -1096,6 +1162,61 @@ function rbOverview(d,Is,C){ const CR=rbCostRep(); const T=k=>Is.reduce((s,I)=>s
   h+='<div class="sec"><h3>جدول المشاريع</h3><div class="bd"><table class="t"><thead><tr><th>المشروع</th><th>المالك</th><th>الاستشاري</th><th>البداية</th><th>النهاية بعد التمديد</th><th>المدة الأصلية</th><th>التمديد</th><th>المدة بعد التمديد</th><th>قيمة العقد</th><th>الإنجاز المخطط</th><th>الإنجاز الفعلي</th><th>المنفذ</th><th>المستخلصات</th><th>غير مفوتر</th><th>المصروفات</th><th>الحالة</th></tr></thead><tbody>'+
    Is.map(I=>{ const pl=I.done?1:(I.P.planned!=null?I.P.planned:I.P.elapsed); const cc=C[I.c]; return '<tr><td><b>'+esc(I.name.slice(0,48))+'</b></td><td>'+esc(str(I.p['العميل / المالك']).split('(')[0].slice(0,28))+'</td><td>'+esc(str(I.p['الاستشاري']).slice(0,22)||'-')+'</td><td class="n">'+(I.s||'-')+'</td><td class="n">'+(I.e||'-')+'</td><td class="n">'+fmt(num(I.p['المدة الأصلية (يوم)'])||null)+'</td><td class="n">'+(I.p['مدة التمديد (يوم)']!==''&&I.p['مدة التمديد (يوم)']!=null?fmt(num(I.p['مدة التمديد (يوم)'])):'-')+'</td><td class="n">'+fmt(I.dur)+'</td><td class="n">'+fmt(I.cv)+'</td><td>'+rbBar(pl,'#9db4c8')+'</td><td>'+rbBar(I.P.executed)+'</td><td class="n">'+fmt(I.P.ev)+'</td><td class="n">'+fmt(I.cert)+'</td><td class="n">'+fmt(I.unb)+'</td><td class="n">'+(CR[I.c]?fmt(CR[I.c].total):'-')+'</td><td><span class="bg '+I.st0+'">'+I.stl+(I.late?' · '+I.late+' يوم':'')+'</span></td></tr>'; }).join('')+
    '<tr class="tot"><td>الإجمالي</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">'+fmt(tcv)+'</td><td></td><td>'+rbBar(tcv?tev/tcv:null)+'</td><td class="n">'+fmt(tev)+'</td><td class="n">'+fmt(tct)+'</td><td class="n">'+fmt(Math.max(0,tev-tct))+'</td><td class="n">'+fmt(Is.reduce((t,I)=>t+(CR[I.c]?CR[I.c].total:0),0))+'</td><td></td></tr></tbody></table><div class="psub" style="margin-top:8px">المصروفات من ملف تكلفة المشاريع حتى 30-07-2026.</div></div></div>';
+  return h; }
+const RB_IC={doc:'<path d="M7 3h7l5 5v13H7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="2"/>',
+ hammer:'<path d="M4 20l8-8M13 5l6 6-3 3-6-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ stamp:'<path d="M5 20h14M7 16h10l-1-5h-8zM10 11V7a2 2 0 114 0v4" fill="none" stroke="currentColor" stroke-width="2"/>',
+ cash:'<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>',
+ clock:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ warn:'<path d="M12 3l10 18H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10v5M12 18v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ wallet:'<path d="M3 7h16a2 2 0 012 2v9H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 7l12-3v3M17 13h2" fill="none" stroke="currentColor" stroke-width="2"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>'};
+const RB_STC={g:'#16a06a',a:'#d08a19',r:'#d24b40',b:'#2d6fb8',x:'#9aa7b6'};
+function rbIc(n,fg,bg){ return '<div class="ic" style="background:'+bg+';color:'+fg+'"><svg viewBox="0 0 24 24">'+RB_IC[n]+'</svg></div>'; }
+function rbKc(ic,fg,bg,l,v,n){ return '<div class="kc">'+rbIc(ic,fg,bg)+'<div><div class="kl">'+esc(l)+'</div><div class="kv">'+v+'</div>'+(n?'<div class="kn">'+n+'</div>':'')+'</div></div>'; }
+function rbRing(p,col,sz,lbl){ sz=sz||58; const r=sz/2-6, c=2*Math.PI*r, v=Math.max(0,Math.min(1,p||0)); return '<svg class="ring" width="'+sz+'" height="'+sz+'" viewBox="0 0 '+sz+' '+sz+'"><circle cx="'+sz/2+'" cy="'+sz/2+'" r="'+r+'" fill="none" stroke="#eef2f7" stroke-width="6"/><circle cx="'+sz/2+'" cy="'+sz/2+'" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+(c*v)+' '+c+'" transform="rotate(-90 '+sz/2+' '+sz/2+')"/><text x="50%" y="'+(lbl?'47%':'54%')+'" text-anchor="middle" font-size="'+(sz/4.2)+'" font-weight="800" fill="#0b2540" dominant-baseline="middle">'+rbPct(p,0)+'</text>'+(lbl?'<text x="50%" y="70%" text-anchor="middle" font-size="'+(sz/7.5)+'" fill="#64768a">'+lbl+'</text>':'')+'</svg>'; }
+function rbM(v){ v=v||0; return Math.abs(v)>=1e6?fmt(v/1e6,2)+' م':Math.abs(v)>=1e3?fmt(v/1e3,0)+' ألف':fmt(v); }
+const RB_SHORT={'JED-KAR':'طريق الملك عبدالعزيز','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان','TBK-WTR':'مياه تبوك','DBA-SWR':'صرف ضباء','JED-SWR':'خطوط جدة','JED-BRM':'الدفاع الجوي — البريمان'};
+function rbOverview(d,Is,C){ const CR=rbCostRep(); const tcv=Is.reduce((s,I)=>s+(I.cv||0),0), tev=Is.reduce((s,I)=>s+(I.P.ev||0),0), tct=Is.reduce((s,I)=>s+(I.cert||0),0), tpd=Is.reduce((s,I)=>s+(I.paid||0),0);
+  const tub=Math.max(0,tev-tct), texp=Is.reduce((t,I)=>t+(CR[I.c]?CR[I.c].total:0),0), tpen=Is.reduce((t,I)=>t+(I.pen||0),0);
+  const act=Is.filter(I=>!I.done), late=Is.filter(I=>I.st0==='r'), behind=Is.filter(I=>I.st0==='a'&&!I.wdone), ok=Is.filter(I=>I.st0==='g');
+  // الهيرو
+  let h='<div class="hero"><div class="hcard"><div class="hl">قيمة الأعمال المنفذة في كل المشاريع</div><div class="hv">'+fmt(tev)+'</div><div class="hu">'+rbPct(tcv?tev/tcv:null)+' من إجمالي عقود '+fmt(tcv)+' ريال · بدون ضريبة · حتى '+d+'</div>'+
+    '<div class="hs"><div><b>'+Is.length+'</b><span>مشاريع</span></div><div><b>'+act.length+'</b><span>جارية</span></div><div><b style="color:#7ee0c3">'+ok.length+'</b><span>في الموعد</span></div><div><b style="color:#ffd08a">'+(behind.length+Is.filter(I=>I.wdone).length)+'</b><span>متأخرة عن المخطط أو مستنية الإقفال</span></div><div><b style="color:#ff9d94">'+late.length+'</b><span>متأخرة عن نهاية العقد</span></div></div></div>';
+  const fr=(l,v,col,base)=>'<div class="fr"><div class="ft"><span>'+l+'</span><b>'+fmt(v)+' <small style="color:#64768a;font-weight:500">'+rbPct(base?v/base:null,0)+'</small></b></div><div class="fb"><i style="width:'+Math.min(100,base?v/base*100:0)+'%;background:'+col+'"></i></div></div>';
+  h+='<div class="funnel"><h4>من العقد للتحصيل</h4>'+fr('قيمة العقود',tcv,'#0b2540',tcv)+fr('الأعمال المنفذة',tev,'#0f8a8f',tcv)+fr('المستخلصات المعتمدة',tct,'#2d6fb8',tcv)+fr('المصروف من المستخلصات',tpd,'#16a06a',tcv)+
+    '<div style="font-size:11px;color:#64768a;margin-top:8px">النسب من إجمالي قيمة العقود. المصروف = المستخلصات اللي حالتها «تم الصرف».</div></div></div>';
+  // المؤشرات
+  h+='<div class="kg">'+rbKc('hammer','#0f8a8f','#e3f5f5','أعمال منفذة لسه ما اتفوترتش',fmt(tub),'منفذ ومش داخل مستخلص')+rbKc('stamp','#2d6fb8','#e8f1fc','المستخلصات المعتمدة',fmt(tct),Is.reduce((t,I)=>t+I.certN,0)+' مستخلص')+
+    rbKc('wallet','#d08a19','#fdf3e2','المصروفات (ملف التكلفة)',fmt(texp),'حتى 30-07-2026')+rbKc('warn','#d24b40','#fdeceb','الغرامات والخصومات',fmt(tpen),'المخصومة في المستخلصات')+'</div>';
+  // التنبيهات + المخطط والفعلي
+  const AL=[]; late.forEach(I=>AL.push(['r','<b>'+esc(RB_SHORT[I.c]||I.name)+'</b>: متأخر عن نهاية العقد بـ '+I.late+' يوم'+(I.pen?'، والغرامات المخصومة '+fmt(I.pen):'')]));
+  Is.filter(I=>I.wdone).forEach(I=>AL.push(['a','<b>'+esc(RB_SHORT[I.c]||I.name)+'</b>: الأعمال خلصت ولسه ما اتقفلش'+(I.pen?'، وعليه غرامات '+fmt(I.pen):'')]));
+  behind.forEach(I=>AL.push(['a','<b>'+esc(RB_SHORT[I.c]||I.name)+'</b>: المنفذ '+rbPct(I.P.executed)+' مقابل مخطط '+rbPct(I.P.planned)+' (مؤشر الأداء '+fmt(I.spi,2)+')']));
+  const ub=Is.filter(I=>!I.done&&I.unb>500000).sort((a,b)=>b.unb-a.unb); if(ub.length) AL.push(['b','<b>أعمال منفذة مش متفوترة</b> في '+ub.length+' مشاريع بإجمالي '+fmt(ub.reduce((t,I)=>t+I.unb,0))+': '+ub.map(I=>esc(RB_SHORT[I.c]||I.name)+' '+rbM(I.unb)).join('، ')]);
+  const qo=Is.map(I=>[I,qtyAlerts(I.c,d).filter(a=>a.over)]).filter(x=>x[1].length); if(qo.length) AL.push(['a','<b>بنود عدّت الكمية المعتمدة</b>: '+qo.map(([I,q])=>esc(RB_SHORT[I.c]||I.name)+' '+q.length+' بند (أكبرها '+esc(q[0].it)+' بـ '+fmt(q[0].pct*100,0)+'%)').join('، ')]);
+  const dp=Is.filter(I=>I.dpr&&str(I.dpr['العوائق'])); if(dp.length) AL.push(['b','<b>عوائق مفتوحة في آخر تقرير يومي</b>: '+dp.map(I=>esc(RB_SHORT[I.c]||I.name)+' ('+str(I.dpr['تاريخ البيانات']).slice(0,10)+')').join('، ')]);
+  h+='<div class="grid2"><div class="sec"><h3>الإنجاز المخطط مقابل الفعلي</h3><div class="bd"><div class="lg"><span><i style="background:#c3d1de"></i>المخطط</span><span><i style="background:#0f8a8f"></i>الفعلي (لونه حسب الحالة)</span></div>'+
+    Is.map(I=>{ const pl=I.done?1:(I.P.planned!=null?I.P.planned:I.P.elapsed); const col=RB_STC[I.st0==='x'?'b':I.st0]; return '<div class="pa"><div class="nm">'+esc(RB_SHORT[I.c]||I.name)+'</div><div class="tt"><div class="tr"><i style="width:'+Math.min(100,(pl||0)*100)+'%;background:#c3d1de"></i></div><div class="tr"><i style="width:'+Math.min(100,(I.P.executed||0)*100)+'%;background:'+col+'"></i></div></div><div class="vv"><span>'+rbPct(pl,0)+'</span><b style="color:'+col+'">'+rbPct(I.P.executed,1)+'</b></div></div>'; }).join('')+'</div></div>'+
+    '<div class="sec"><h3>تنبيهات تحتاج متابعة <span class="chip r" style="margin-right:auto">'+AL.length+'</span></h3><div class="bd"><div class="alr">'+(AL.length?AL.map(a=>'<div class="al '+a[0]+'"><span class="d"></span><div>'+a[1]+'</div></div>').join(''):'<div class="ph">مفيش تنبيهات</div>')+'</div></div></div></div>';
+  // كروت المشاريع
+  h+='<div class="shd">المشاريع <small>اضغط على أي مشروع لتفاصيله</small></div><div class="pg">'+Is.map(I=>{ const pl=I.done?1:(I.P.planned!=null?I.P.planned:I.P.elapsed); const col=RB_STC[I.st0]; const tm=I.done?1:I.P.elapsed;
+    return '<div class="pc"'+(!RB.lim||!RB.lim.length||RB.lim.includes(I.c)?' data-rbt="p:'+I.c+'"':' style="cursor:default"')+' style="--c:'+col+'"><div class="ph1"><div><div class="pn">'+esc(RB_SHORT[I.c]||I.name)+'</div><div class="po">'+esc(str(I.p['العميل / المالك']).split('(')[0].slice(0,34))+' · '+esc(I.c)+'</div></div>'+rbRing(I.P.executed,col,58,'منفذ')+'</div>'+
+      '<div class="bars"><div class="bl"><span>المدة</span><div class="tr"><i style="width:'+Math.min(100,(tm||0)*100)+'%;background:#9aa7b6"></i></div><b>'+rbPct(tm,0)+'</b></div><div class="bl"><span>المخطط</span><div class="tr"><i style="width:'+Math.min(100,(pl||0)*100)+'%;background:#c3d1de"></i></div><b>'+rbPct(pl,0)+'</b></div><div class="bl"><span>الفعلي</span><div class="tr"><i style="width:'+Math.min(100,(I.P.executed||0)*100)+'%;background:'+col+'"></i></div><b>'+rbPct(I.P.executed,1)+'</b></div></div>'+
+      '<div class="pm"><div>قيمة العقد<b>'+rbM(I.cv)+'</b></div><div>المنفذ<b>'+rbM(I.P.ev)+'</b></div><div>المستخلصات<b>'+rbM(I.cert)+'</b></div></div>'+
+      '<div class="pf"><span class="chip '+(I.st0==='x'?'':I.st0)+'">'+esc(I.stl)+(I.late?' · '+I.late+' يوم':'')+'</span>'+(I.spi!=null&&!I.done&&!I.wdone?'<span class="chip">SPI '+fmt(I.spi,2)+'</span>':'')+(!I.done&&!I.wdone&&I.left?'<span class="chip">'+I.left+' يوم متبقي</span>':'')+(I.e?'<span class="chip">النهاية '+I.e+'</span>':'')+'</div></div>'; }).join('')+'</div>';
+  // توزيع العقود + المصروفات
+  const cols=['#0b2540','#0f8a8f','#2d6fb8','#d08a19','#16a06a','#7a5ea8','#d24b40','#64768a']; let a0=0; const R0=72; const arcs=Is.map((I,i)=>{ const f=tcv?I.cv/tcv:0; if(f<=0) return ''; const a1=a0+f*Math.PI*2-0.02; const large=f>0.5?1:0; const p=(a)=>[110+R0*Math.sin(a),110-R0*Math.cos(a)]; const [x0,y0]=p(a0+0.01),[x1,y1]=p(a1); a0=a0+f*Math.PI*2; return '<path d="M'+x0+','+y0+' A'+R0+','+R0+' 0 '+large+' 1 '+x1+','+y1+'" stroke="'+cols[i%8]+'" stroke-width="30" fill="none"/>'; }).join('');
+  const catT=RB_CATS.map(k=>Is.reduce((t,I)=>t+(CR[I.c]?(CR[I.c].cat[k]||0):0),0)); const ct=catT.reduce((a,b)=>a+b,0)||1;
+  h+='<div class="grid2"><div class="sec"><h3>توزيع قيم العقود</h3><div class="bd" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 220 220" style="width:190px;height:190px;margin:auto">'+arcs+'<text x="110" y="104" text-anchor="middle" font-size="19" font-weight="800" fill="#0b2540">'+fmt(tcv/1e6,1)+'</text><text x="110" y="124" text-anchor="middle" font-size="11" fill="#64768a">مليون ريال</text></svg><div style="flex:1;min-width:210px">'+
+    Is.map((I,i)=>'<div style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:12px"><i style="width:10px;height:10px;border-radius:50%;background:'+cols[i%8]+';display:inline-block"></i><span style="flex:1">'+esc(RB_SHORT[I.c]||I.name)+'</span><span style="color:#64768a">'+rbM(I.cv)+'</span><b style="min-width:44px;text-align:left">'+rbPct(tcv?I.cv/tcv:null,1)+'</b></div>').join('')+'</div></div></div>'+
+    '<div class="sec"><h3>المصروفات حسب الفئة</h3><div class="bd"><div style="display:flex;height:16px;border-radius:9px;overflow:hidden;margin:6px 0 12px">'+catT.map((v,i)=>'<i style="width:'+(v/ct*100)+'%;background:'+RB_CATC[i]+'"></i>').join('')+'</div>'+
+    catT.map((v,i)=>'<div style="display:flex;gap:8px;align-items:center;margin:7px 0;font-size:12px"><i style="width:10px;height:10px;border-radius:3px;background:'+RB_CATC[i]+';display:inline-block"></i><span style="flex:1">'+RB_CATS_S[i]+'</span><b>'+fmt(v)+'</b><span style="color:#64768a;min-width:42px;text-align:left">'+rbPct(v/ct,1)+'</span></div>').join('')+
+    '<div style="display:flex;justify-content:space-between;border-top:1px dashed #e3e9f0;margin-top:8px;padding-top:8px;font-size:12.5px"><span>الإجمالي (بما فيها مشروع التمديدات الكهربائية)</span><b>'+fmt(Object.values(CR).reduce((t,c)=>t+c.total,0))+'</b></div></div></div></div>';
+  // جدول المشاريع
+  h+='<div class="sec"><h3>جدول المشاريع</h3><div class="bd"><table class="t"><thead><tr><th>المشروع</th><th>المالك</th><th>الاستشاري</th><th>البداية</th><th>النهاية بعد التمديد</th><th>المدة الأصلية</th><th>التمديد</th><th>المدة بعد التمديد</th><th>قيمة العقد</th><th>المخطط</th><th>الفعلي</th><th>المنفذ</th><th>المستخلصات</th><th>المصروف منها</th><th>غير مفوتر</th><th>المصروفات</th><th>الحالة</th></tr></thead><tbody>'+
+   Is.map(I=>{ const pl=I.done?1:(I.P.planned!=null?I.P.planned:I.P.elapsed); return '<tr><td><b>'+esc(I.name.slice(0,48))+'</b></td><td>'+esc(str(I.p['العميل / المالك']).split('(')[0].slice(0,28))+'</td><td>'+esc(str(I.p['الاستشاري']).slice(0,22)||'-')+'</td><td class="n">'+(I.s||'-')+'</td><td class="n">'+(I.e||'-')+'</td><td class="n">'+fmt(num(I.p['المدة الأصلية (يوم)'])||null)+'</td><td class="n">'+(I.p['مدة التمديد (يوم)']!==''&&I.p['مدة التمديد (يوم)']!=null?fmt(num(I.p['مدة التمديد (يوم)'])):'-')+'</td><td class="n">'+fmt(I.dur)+'</td><td class="n">'+fmt(I.cv)+'</td><td>'+rbBar(pl,'#c3d1de')+'</td><td>'+rbBar(I.P.executed)+'</td><td class="n">'+fmt(I.P.ev)+'</td><td class="n">'+fmt(I.cert)+'</td><td class="n">'+fmt(I.paid)+'</td><td class="n">'+fmt(I.unb)+'</td><td class="n">'+(CR[I.c]?fmt(CR[I.c].total):'-')+'</td><td><span class="bg '+I.st0+'">'+I.stl+(I.late?' · '+I.late+' يوم':'')+'</span></td></tr>'; }).join('')+
+   '<tr class="tot"><td>الإجمالي</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">'+fmt(tcv)+'</td><td></td><td>'+rbBar(tcv?tev/tcv:null)+'</td><td class="n">'+fmt(tev)+'</td><td class="n">'+fmt(tct)+'</td><td class="n">'+fmt(tpd)+'</td><td class="n">'+fmt(tub)+'</td><td class="n">'+fmt(texp)+'</td><td></td></tr></tbody></table><div class="psub" style="margin-top:8px">المصروفات من ملف تكلفة المشاريع حتى 30-07-2026.</div></div></div>';
   return h; }
 function rbWO(c,d,I){ const G={}; st.db.workOrders.filter(r=>str(r['كود المشروع'])===c&&str(r['رقم أمر العمل'])).forEach(r=>{ const k=str(r['رقم أمر العمل'])+'|'+str(r['نوع أمر العمل']); const o=G[k]=G[k]||{no:str(r['رقم أمر العمل']),type:str(r['نوع أمر العمل']),s:str(r['تاريخ الأمر']||'').slice(0,10),e:str(r['تاريخ النهاية']||'').slice(0,10),loc:str(r['الموقع / المنطقة']),v:0,ve:0,cert:'',cancel:false,items:[]};
     o.v+=num(r['القيمة (بدون ضريبة)'])||num(r['الكمية'])*num(r['سعر الوحدة']); o.ve+=num(r['القيمة المنفذة'])||num(r['الكمية المنفذة'])*num(r['سعر الوحدة']); if(str(r['رقم المستخلص'])) o.cert=str(r['رقم المستخلص']); if(/ملغ/.test(str(r['الحالة']))) o.cancel=true; if(str(r['الحالة'])==='منتهي') o.flag=true; o.items.push(r); });
@@ -1156,8 +1277,9 @@ function rbSupplies(d,Is){ const S=st.db.supplies; if(!S.length) return '<div cl
   Is.forEach(I=>{ const L=S.filter(r=>str(r['كود المشروع'])===I.c); if(!L.length) return; const ex=execQty(I.c,d); const g={}; L.forEach(r=>{ const k=str(r['رقم البند']); const o=g[k]=g[k]||{it:k,desc:str(r['الوصف']),u:str(r['الوحدة']),q:0}; o.q+=num(r['الكمية الموردة']); });
     const rows=Object.values(g); h+='<div class="sec"><h3>'+esc(I.name)+'</h3><div class="bd"><table class="t"><thead><tr><th>البند</th><th>المادة</th><th>الوحدة</th><th>الكمية الموردة</th><th>المنفذ في الموقع</th><th>نسبة الاستهلاك</th><th>الرصيد</th></tr></thead><tbody>'+rows.map(o=>{ const e=ex[o.it]||0; return '<tr><td>'+esc(o.it)+'</td><td>'+esc(o.desc.slice(0,45))+'</td><td>'+esc(o.u)+'</td><td class="n">'+fmt(o.q,2)+'</td><td class="n">'+fmt(e,2)+'</td><td>'+rbBar(o.q?e/o.q:0,e>o.q?'#c9463c':'#0e7c86')+'</td><td class="n">'+fmt(o.q-e,2)+'</td></tr>'; }).join('')+'</tbody></table></div></div>'; });
   return h; }
-function vBoard(m){ const d=st.ui.pfDate||today(); const Is=st.db.projects.filter(p=>canSee(str(p['كود المشروع']))).map(p=>rbInfo(str(p['كود المشروع']),d)).filter(I=>I.cv||I.P.ev);
-  const C=rbCosts(d); const tabs=[['overview','نظرة عامة']].concat(Is.map(I=>['p:'+I.c,({'JED-KAR':'طريق الملك عبدالعزيز (18683)','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان (44077)','TBK-WTR':'مياه تبوك (601250143)','DBA-SWR':'صرف ضباء (601250198)','JED-SWR':'خطوط جدة (401250025)','JED-BRM':'الدفاع الجوي — البريمان'})[I.c]||I.name.slice(0,26)])).concat([['exp','المصروفات'],['sup','التوريدات والمخزون']]);
+function vBoard(m){ const d=st.ui.pfDate||today(); const BP=userList('مشاريع اللوحة'); const Is=st.db.projects.filter(p=>!isDemo(str(p['كود المشروع']))&&(BP.length||canSee(str(p['كود المشروع'])))).map(p=>rbInfo(str(p['كود المشروع']),d)).filter(I=>I.cv||I.P.ev);
+  const C=rbCosts(d); const tabs=[['overview','نظرة عامة']].concat(Is.filter(I=>!BP.length||BP.includes(I.c)).map(I=>['p:'+I.c,({'JED-KAR':'طريق الملك عبدالعزيز (18683)','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان (44077)','TBK-WTR':'مياه تبوك (601250143)','DBA-SWR':'صرف ضباء (601250198)','JED-SWR':'خطوط جدة (401250025)','JED-BRM':'الدفاع الجوي — البريمان'})[I.c]||I.name.slice(0,26)])).concat(BP.length?[]:[['exp','المصروفات'],['sup','التوريدات والمخزون']]);
+  RB.lim=BP;
   if(!tabs.some(t=>t[0]===RB.tab)) RB.tab='overview';
   let h='<div class="rb"><div class="rbtop"><div><h2>لوحة متابعة المشاريع</h2><div class="sub">مشاريع إثمار للمقاولات · عرض موحد للمكتب الرئيسي</div></div><div class="sp"></div><span class="pill">حتى <input type="date" id="rbD" value="'+d+'" style="border:0;border-radius:6px;padding:2px 4px"></span><button class="btn noprint" onclick="window.print()">طباعة / PDF</button></div><div class="rbtabs">'+tabs.map(t=>'<button class="rbtab'+(t[0]===RB.tab?' on':'')+'" data-rbt="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>';
   if(RB.tab==='overview') h+=rbOverview(d,Is,C); else if(RB.tab==='exp') h+=rbExpenses(d,Is,C); else if(RB.tab==='sup') h+=rbSupplies(d,Is); else { const I=Is.find(x=>'p:'+x.c===RB.tab); h+=rbProject(I.c,d,I,C); }
@@ -1765,7 +1887,8 @@ async function load(){
   const email = (S.sess.email||'').toLowerCase();
   const me = (await api('/rest/v1/members?select=*&email=eq.'+encodeURIComponent(email)))[0];
   if(!me || !me.active) throw new Error('الإيميل ده مش متسجل في البرنامج أو موقوف. كلّم مدير النظام.');
-  st.cloudMe = { 'اسم المستخدم': me.email, 'الاسم': me.name||me.email, 'الدور': me.role, 'المشاريع المسموحة': me.projects, 'الحالة':'نشط' };
+  if(me.expires_at && new Date(me.expires_at) <= new Date()) throw new Error('صلاحية الدخول المؤقت انتهت. كلّم مدير النظام.');
+  st.cloudMe = { 'اسم المستخدم': me.email, 'الاسم': me.name||me.email, 'الدور': me.role, 'المشاريع المسموحة': me.projects, 'الشاشات': me.tabs||'', 'مشاريع اللوحة': me.board_projects||'', 'ينتهي': me.expires_at||'', 'الحالة':'نشط' };
   st.user = me.name || me.email;
   const db = emptyDb(); S.ids = new Map(); S.snap = new Map();
   const recs = await getAll('records', 'select=id,sheet,data&sheet=neq.log&order=id');
