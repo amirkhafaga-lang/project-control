@@ -207,6 +207,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   <button data-tab="lines">الشبكات والخطوط</button>
   <button data-tab="maps">الخرائط والرسومات</button>
   <button data-tab="reports">التقارير</button>
+  <button data-tab="moves">حركة المعدات</button>
   <button data-tab="issues">المشاكل</button>
 </nav>
 <main id="main"></main>
@@ -543,6 +544,7 @@ const SCHEMA = {
  lines:{sheet:'خطوط الشبكة',cols:['كود المشروع','رقم الخط / المنطقة','النوع','القطر (مم)','مادة الماسورة','الطول التصميمي (م)','العمق (م)','رقم البند','ملف الرسم (DXF)','ملاحظات']},
  permits:{sheet:'التصاريح والرخص',cols:['كود المشروع','رقم التصريح','النوع','رقم الخط / المنطقة','الزون / الحي','الموقع / الشارع','طول التصريح (م)','القطر (مم)','رقم أمر العمل','تاريخ الإصدار','تاريخ الانتهاء','الحالة','ملاحظات','رقم الطلب','تاريخ بدء العمل','تاريخ انتهاء التمديد']},
  permitProg:{sheet:'بيان إنجاز التصاريح',cols:['كود المشروع','رقم التصريح','تاريخ البيان','الطول الفعلي (م)','حفر (م)','حفر (م3)','تمديد المواسير (م)','حماية الأنابيب (م3)','Sub Base (م3)','Base Course 1 (م3)','Base Course 2 (م3)','سفلتة (م)','حالة التنفيذ','ملاحظات']},
+ equipMoves:{sheet:'حركة المعدات',cols:['كود المشروع','التاريخ','نوع الحركة','كود المعدة','اسم المعدة','النوع','رقم اللوحة','ملكية / إيجار','المورد','نوع السعر','السعر','من / إلى مشروع','ملاحظات','أدخلها']},
  mapFeatures:{sheet:'خرائط المتابعة',cols:['كود المشروع','تاريخ الرسم','اسم الملف','الطبقة','اللون','النوع','الاسم','الطول (م)','الإحداثيات','النطاق','أدخلها']},
  lineLog:{sheet:'إنجاز الخطوط',cols:['التاريخ','كود المشروع','رقم الخط / المنطقة','رقم أمر العمل','رقم التصريح','طول التصريح (م)','عرض الحفرية (م)','المرحلة','طبيعة العمل','الطول المنفذ (م)','من (محطة / غرفة)','إلى (محطة / غرفة)','ملاحظات','أدخلها']},
  subs:{sheet:'المقاولين الباطن',cols:['كود المشروع', 'اسم المقاول', 'رقم العقد', 'نطاق العمل', 'قيمة العقد', 'تاريخ العقد', 'مدة العقد', 'البنود المرتبطة', 'ملف العقد (PDF)', 'ملاحظات']},
@@ -691,7 +693,7 @@ function render(){ const m=document.getElementById('main'); userSelect(); const 
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===st.tab));
   if(!st.db){ m.innerHTML=needDb(); return; }
   if(st.ui.project && !canSee(st.ui.project)) st.ui.project='';
-  ({board:vBoard,portfolio:vPortfolio,dash:vDash,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vReports,wo:vWO,subs:vSubs,issues:vIssues})[st.tab](m); issueBadge(); }
+  ({board:vBoard,portfolio:vPortfolio,dash:vDash,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vReports,wo:vWO,subs:vSubs,issues:vIssues,moves:vMoves})[st.tab](m); issueBadge(); }
 // ---------- الدخول التجريبي والصلاحيات ----------
 function curUser(){ if(st.cloudMe) return st.cloudMe; if(!st.db||!st.loginAs) return null; return st.db.users.find(u=>str(u['اسم المستخدم'])===st.loginAs)||null; }
 function curRole(){ const u=curUser(); const r=u?(str(u['الدور'])||'عرض فقط'):'مدير النظام'; return ROLE_ALIAS[r]||r; }
@@ -1199,6 +1201,41 @@ function vMaps(m){
     }catch(err){ out.innerHTML='<div class="warn">تعذّرت قراءة الملف: '+esc(err.message)+'</div>'; } };
 }
 
+function canMoves(){ return ['مدير النظام','المدير الفني','إدارة الحركة'].includes(curRole()); }
+function equipOnProject(code){ const last={}; (st.db.equipMoves||[]).filter(r=>str(r['كود المشروع'])===code&&str(r['كود المعدة'])).sort((a,b)=>toISO(a['التاريخ'])<toISO(b['التاريخ'])?-1:1).forEach(r=>{ last[str(r['كود المعدة'])]=r; });
+  return Object.values(last).filter(r=>str(r['نوع الحركة'])==='إضافة'); }
+function vMoves(m){ const code=st.ui.project; const rw=canMoves(); const all=(st.db.equipMoves||[]);
+  let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="mvp">'+projectOptions(code,true)+'</select></label></div>'+
+    '<div class="info">سجل دخول المعدات للمشاريع وخروجها منها، بالسعر والتفاصيل وكود المعدة ورقم اللوحة. المعدات الموجودة على المشروع الآن محسوبة من آخر حركة لكل معدة.</div></div>';
+  const codes=code?[code]:(st.db.projects||[]).filter(p=>canSee(str(p['كود المشروع']))).map(p=>str(p['كود المشروع']));
+  h+='<div class="card"><h2>المعدات الموجودة الآن</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>كود المعدة</th><th>اسم المعدة</th><th>النوع</th><th>رقم اللوحة</th><th>ملكية / إيجار</th><th>المورد</th><th>نوع السعر</th><th>السعر</th><th>من تاريخ</th></tr></thead><tbody>';
+  let n=0; codes.forEach(c=>equipOnProject(c).forEach(r=>{ n++; h+='<tr><td>'+esc(c)+'</td><td>'+esc(str(r['كود المعدة']))+'</td><td>'+esc(str(r['اسم المعدة']))+'</td><td>'+esc(str(r['النوع']))+'</td><td>'+esc(str(r['رقم اللوحة']))+'</td><td>'+esc(str(r['ملكية / إيجار']))+'</td><td>'+esc(str(r['المورد']))+'</td><td>'+esc(str(r['نوع السعر']))+'</td><td class="n">'+fmt(num(r['السعر']),2)+'</td><td>'+esc(toISO(r['التاريخ']))+'</td></tr>'; }));
+  if(!n) h+='<tr><td colspan="10" class="empty">لا توجد معدات مسجلة بحركة إضافة.</td></tr>';
+  h+='</tbody></table></div><div class="muted">عدد المعدات: '+n+'</div></div>';
+  if(rw&&code){ h+='<div class="card noprint"><h3 style="margin-top:0">تسجيل حركة على '+esc(code)+'</h3><div class="row">'+
+    '<label class="f">التاريخ<input type="date" id="mvD" value="'+today()+'"></label><label class="f">نوع الحركة<select id="mvT"><option>إضافة</option><option>سحب</option><option>نقل</option></select></label>'+
+    '<label class="f">كود المعدة<input id="mvC" list="lMvEq"></label><label class="f">اسم المعدة<input id="mvN"></label><label class="f">النوع<input id="mvK" placeholder="حفار، قلاب، ..."></label><label class="f">رقم اللوحة<input id="mvL"></label>'+
+    '<label class="f">ملكية / إيجار<select id="mvO"><option>إيجار</option><option>ملك</option></select></label><label class="f">المورد<input id="mvS"></label>'+
+    '<label class="f">نوع السعر<select id="mvPT"><option>يومي</option><option>شهري</option><option>بالساعة</option><option>مقطوعية</option></select></label><label class="f">السعر<input type="number" step="any" id="mvP"></label>'+
+    '<label class="f">من / إلى مشروع<select id="mvX"><option value=""></option>'+projectOptions('')+'</select></label><label class="f">ملاحظات<input id="mvR"></label>'+
+    '<button class="btn primary" id="mvAdd">إضافة الحركة</button></div>'+datalist('lMvEq',(st.db.equipment||[]).map(e=>[str(e['كود المعدة']),str(e['اسم المعدة'])]))+'<div class="muted">في «نقل» بتتسجل حركة سحب من هذا المشروع وحركة إضافة على المشروع المختار.</div></div>'; }
+  const rows=all.filter(r=>!code||str(r['كود المشروع'])===code).filter(r=>canSee(str(r['كود المشروع']))).sort((a,b)=>toISO(a['التاريخ'])<toISO(b['التاريخ'])?1:-1);
+  h+='<div class="card"><h2>سجل الحركة</h2><div class="tw"><table><thead><tr><th>التاريخ</th><th>المشروع</th><th>الحركة</th><th>كود المعدة</th><th>اسم المعدة</th><th>رقم اللوحة</th><th>نوع السعر</th><th>السعر</th><th>من / إلى</th><th>ملاحظات</th><th>أدخلها</th>'+(rw?'<th></th>':'')+'</tr></thead><tbody>';
+  rows.forEach(r=>{ const i=all.indexOf(r); h+='<tr><td>'+esc(toISO(r['التاريخ']))+'</td><td>'+esc(str(r['كود المشروع']))+'</td><td>'+esc(str(r['نوع الحركة']))+'</td><td>'+esc(str(r['كود المعدة']))+'</td><td>'+esc(str(r['اسم المعدة']))+'</td><td>'+esc(str(r['رقم اللوحة']))+'</td><td>'+esc(str(r['نوع السعر']))+'</td><td class="n">'+fmt(num(r['السعر']),2)+'</td><td>'+esc(str(r['من / إلى مشروع']))+'</td><td>'+esc(str(r['ملاحظات']))+'</td><td>'+esc(str(r['أدخلها']))+'</td>'+(rw?'<td><button class="btn" data-mvdel="'+i+'">حذف</button></td>':'')+'</tr>'; });
+  if(!rows.length) h+='<tr><td colspan="12" class="empty">لا توجد حركات بعد.</td></tr>';
+  h+='</tbody></table></div></div>'; m.innerHTML=h;
+  document.getElementById('mvp').onchange=e=>{ st.ui.project=e.target.value; render(); };
+  const mc=document.getElementById('mvC'); if(mc) mc.onchange=()=>{ const e=(st.db.equipment||[]).find(x=>str(x['كود المعدة'])===mc.value.trim()); if(!e) return; const set=(id,v)=>{ const el=document.getElementById(id); if(el&&!el.value&&v!=null&&v!=='') el.value=v; };
+    set('mvN',str(e['اسم المعدة'])); set('mvK',str(e['النوع'])); set('mvS',str(e['المورد'])); set('mvP',num(e['السعر'])||''); const o=document.getElementById('mvO'); if(o&&str(e['ملكية / إيجار'])) o.value=/ملك/.test(str(e['ملكية / إيجار']))?'ملك':'إيجار'; const pt=document.getElementById('mvPT'); if(pt&&str(e['نوع السعر'])) [...pt.options].forEach(op=>{ if(str(e['نوع السعر']).includes(op.value)) pt.value=op.value; }); };
+  const add=document.getElementById('mvAdd'); if(add) add.onclick=()=>{ const g=id=>document.getElementById(id).value.trim(); const t=g('mvT'), x=g('mvX');
+    if(!g('mvC')){ alert('اكتب كود المعدة.'); return; } if(t==='نقل'&&(!x||x===code)){ alert('اختار المشروع اللي المعدة رايحة له.'); return; }
+    const base={'التاريخ':g('mvD'),'كود المعدة':g('mvC'),'اسم المعدة':g('mvN'),'النوع':g('mvK'),'رقم اللوحة':g('mvL'),'ملكية / إيجار':g('mvO'),'المورد':g('mvS'),'نوع السعر':g('mvPT'),'السعر':num(g('mvP'))||'','ملاحظات':g('mvR'),'أدخلها':st.user||''};
+    st.db.equipMoves=st.db.equipMoves||[];
+    if(t==='نقل'){ st.db.equipMoves.push(Object.assign({},base,{'كود المشروع':code,'نوع الحركة':'سحب','من / إلى مشروع':'إلى '+x})); st.db.equipMoves.push(Object.assign({},base,{'كود المشروع':x,'نوع الحركة':'إضافة','من / إلى مشروع':'من '+code})); }
+    else st.db.equipMoves.push(Object.assign({},base,{'كود المشروع':code,'نوع الحركة':t,'من / إلى مشروع':x}));
+    logAct('حركة معدة','حركة المعدات',code+' '+t+' '+g('mvC')); setDirty(true); render(); };
+  m.querySelectorAll('[data-mvdel]').forEach(b=>b.onclick=()=>{ if(!confirm('حذف هذه الحركة؟')) return; const r=all[+b.dataset.mvdel]; st.db.equipMoves.splice(+b.dataset.mvdel,1); logAct('حذف','حركة المعدات',str(r['كود المشروع'])+' '+str(r['كود المعدة'])); setDirty(true); render(); });
+}
 async function kmzToKml(u8){ // KMZ = zip فيه doc.kml
   const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength); let i=0;
   while(i+30<=u8.length && dv.getUint32(i,true)===0x04034b50){ const method=dv.getUint16(i+8,true), csize=dv.getUint32(i+18,true), nlen=dv.getUint16(i+26,true), xlen=dv.getUint16(i+28,true);
