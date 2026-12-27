@@ -393,10 +393,14 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     // الإضافي المسجل في اليومية يتحسب على البند مباشرة، وساعتها إضافي المسير ما يتحسبش تاني.
     const otLoggedMonth = {}; (db.labor || []).forEach(r => { const d = toISO(r['التاريخ']); if ((str(r['نوع العامل']) || 'موظف') === 'موظف' && num(r['ساعات إضافية']) > 0) otLoggedMonth[str(r['الرقم الوظيفي أو كود العمالة']) + '|' + monthOf(d)] = true; });
     const runExtraDaily = (id, d) => { const m = monthOf(d), run = runBy[m + '|' + id]; if (!run) return 0; const extra = num(run['مكافآت']) + (otLoggedMonth[id + '|' + m] ? 0 : num(run['قيمة الإضافي'])); return extra / monthDays(m); };
+    // رواتب الكادر لا تُحسب على شهور قبل أول مسير معتمد (لا توجد بيانات رواتب لها)
+    const payMonths = [...new Set((ctx.runRows || []).map(r => str(r['الشهر'])).filter(Boolean))].sort(); const firstPay = payMonths[0] || '';
+    const noPay = new Set(); if (firstPay && (ctx.employees || []).length) dates.forEach(d => { if (monthOf(d) < firstPay) noPay.add(monthOf(d)); });
     (ctx.employees || []).forEach(e => {
       if (str(e['الحالة']) && !/رأس العمل|إجازة/.test(str(e['الحالة']))) return;
       const id = str(e['الرقم الوظيفي']); const home = homeProject(e);
       dates.forEach(d => {
+        if (noPay.has(monthOf(d))) return;
         const ed = empDays[id + '|' + d];
         const ec = empCost(id, d); if (!ec) return;
         if (ed) {
@@ -500,7 +504,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       return { ...x, desc: str(b['وصف البند']), unit: str(b['الوحدة']), rate: num(b['سعر الوحدة']), direct, indirect, variance: x.earned - direct, net: x.earned - direct - indirect }; })
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.project + a.item).localeCompare(b.project + b.item, 'ar', { numeric: true }));
     const actRows = Object.values(acts).map(a => { const direct = a.labor + a.equip + a.materials + a.other; return { ...a, direct, variance: a.earned - direct }; }).sort((a, b) => (a.project + a.activity).localeCompare(b.project + b.activity, 'ar', { numeric: true }));
-    return { days: dayRows, items: itemRows, itemDays: itemDayRows, activities: actRows, warnings: [...new Set(warnings)] };
+    return { days: dayRows, items: itemRows, itemDays: itemDayRows, activities: actRows, warnings: [...new Set(warnings)], noPayMonths: [...noPay].sort(), firstPayMonth: firstPay };
   }
 
   /* موظفو المشروع وتكلفتهم في شهر */
@@ -566,7 +570,7 @@ const SCHEMA = {
  safety:{sheet:'السلامة',cols:['التاريخ', 'كود المشروع', 'رقم الخط / المنطقة', 'أداة السلامة', 'العدد', 'الحالة', 'ملاحظات', 'أدخلها']},
  photos:{sheet:'صور الموقع',cols:['التاريخ', 'كود المشروع', 'التوقيت', 'رقم الخط / المنطقة', 'رقم النشاط', 'الوصف', 'اسم الملف', 'أدخلها']},
  survey:{sheet:'قائمة الحصر',cols:['كود المشروع','النوع','الزون / الحي','رقم الخط / المنطقة','من منهل / عقدة','إلى منهل / عقدة','القطر (مم)','مادة الماسورة','الطول (م)','متوسط العمق (م)','رقم اللوحة','الحالة','ملاحظات']},
- dayActs:{sheet:'أنشطة اليومية',cols:['التاريخ','تاريخ الإدخال','كود المشروع','رقم النشاط','الزون / الحي','رقم الخط / المنطقة','من منهل / عقدة','إلى منهل / عقدة','نوع النشاط','رقم البند','الكمية المنفذة','الطول المنفذ (م)','المرحلة','رقم أمر العمل','رقم التصريح','طول التصريح (م)','عرض الحفرية (م)','ملاحظات','أدخلها']},
+ dayActs:{sheet:'أنشطة اليومية',cols:['التاريخ','تاريخ الإدخال','كود المشروع','رقم النشاط','الزون / الحي','رقم الخط / المنطقة','من منهل / عقدة','إلى منهل / عقدة','نوع النشاط','رقم البند','الكمية المنفذة','الطول المنفذ (م)','المرحلة','رقم أمر العمل','رقم التصريح','طول التصريح (م)','عرض الحفرية (م)','جهة التنفيذ','اسم مقاول الباطن','ملاحظات','أدخلها']},
  dayApprove:{sheet:'اعتماد التقارير اليومية',cols:['كود المشروع','التاريخ','الحالة','المعتمد','وقت الاعتماد','ملاحظات']},
  equipMoves:{sheet:'حركة المعدات',cols:['كود المشروع','التاريخ','نوع الحركة','كود المعدة','اسم المعدة','النوع','رقم اللوحة','ملكية / إيجار','المورد','نوع السعر','السعر','من / إلى مشروع','ملاحظات','أدخلها']},
  issues:{sheet:'المشاكل',cols:['التاريخ', 'الوقت', 'كود المشروع', 'الصفحة', 'المستخدم', 'المشكلة', 'المرفق', 'الحالة', 'رد الإدارة']},
@@ -2111,6 +2115,35 @@ function monthPlanPV(code, d, start){ const M=(st.db.monthPlan||[]).filter(r=>st
     if(d<=e){ const s0=prevEnd?prevEnd:(start&&start<e?dAdd(start,-1):dAdd(e,-30)); const f=Math.max(0,Math.min(1,dDiff(s0,d)/Math.max(1,dDiff(s0,e)))); return {pv:prevCum+(cum-prevCum)*f}; }
     prevEnd=e; prevCum=cum; } return {pv:prevCum}; }
 function dAdd(a,n){ const t=new Date(a+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); }
+function perfData(code, d, n){ const B=boqOf(code); const rate={}; B.forEach(b=>rate[str(b['رقم البند'])]=num(b['سعر الوحدة'])); const from=dAdd(d,-(n-1)); const days=[]; for(let i=0;i<n;i++) days.push(dAdd(from,i));
+  const o={}; days.forEach(x=>o[x]={own:0,sub:0,len:0,lenSub:0,acts:0,pv:0,subs:{}});
+  st.db.dayActs.forEach(r=>{ if(str(r['كود المشروع'])!==code) return; const x=o[r['التاريخ']]; if(!x) return; const v=num(r['الكمية المنفذة'])*(rate[str(r['رقم البند'])]||0); const L=num(r['الطول المنفذ (م)']); const sb=str(r['جهة التنفيذ'])==='مقاول باطن';
+    x.acts++; if(sb){ x.sub+=v; x.lenSub+=L; const nm=str(r['اسم مقاول الباطن'])||'غير محدد'; x.subs[nm]=(x.subs[nm]||0)+v; } else { x.own+=v; x.len+=L; } });
+  (st.db.subWork||[]).forEach(r=>{ if(str(r['كود المشروع'])!==code) return; const x=o[r['التاريخ']]; if(!x) return; const v=num(r['الكمية'])*(rate[str(r['رقم البند'])]||0); x.sub+=v; const nm=str(r['اسم المقاول'])||'غير محدد'; x.subs[nm]=(x.subs[nm]||0)+v; });
+  let prev=projPct(code,dAdd(from,-1)).pv||0; days.forEach(x=>{ const pv=projPct(code,x).pv||0; o[x].pv=Math.max(0,pv-prev); prev=pv; });
+  return days.map(x=>({d:x,...o[x]})); }
+function perfCard(code, d){ const n=+(st.ui.perfDays||30); const met=st.ui.perfMet||'val'; const D=perfData(code,d,n); const isLen=met==='len';
+  const val=x=>isLen?x.len+x.lenSub:x.own+x.sub; const tot=D.reduce((t,x)=>t+val(x),0); const pvT=D.reduce((t,x)=>t+x.pv,0); const work=D.filter(x=>val(x)>0).length;
+  const mx=Math.max(1,...D.map(x=>Math.max(val(x),isLen?0:x.pv)))*1.1; const W=900,H=240,L=64,R=10,T=20,Bm=34, cw=(W-L-R)/n, bw=Math.max(3,cw*0.62), y=v=>T+(H-T-Bm)*(1-v/mx);
+  const sc=mx>=2e6?1e6:mx>=2e3?1e3:1;
+  let g=''; for(let i=0;i<=4;i++){ const v=mx*i/4; g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e3e8ee"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" font-size="11" text-anchor="end" fill="#6b7785">'+fmt(v/sc,sc>1?1:0)+'</text>'; } g+='<text x="'+(L-6)+'" y="10" font-size="11" text-anchor="end" fill="#6b7785" direction="rtl">'+esc(isLen?(sc>1?'ألف م':'م'):(sc>=1e6?'مليون ريال':sc>1?'ألف ريال':'ريال'))+'</text>';
+  D.forEach((x,i)=>{ const cx=L+cw*i+(cw-bw)/2; const a=isLen?x.len:x.own, b=isLen?x.lenSub:x.sub; const ttl=esc(dayName(x.d)+' '+x.d+': '+(isLen?fmt(a+b,1)+' م':fmt(a+b)+' ريال')+(b?' (منها مقاول باطن '+(isLen?fmt(b,1)+' م':fmt(b))+')':'')+(!isLen&&x.pv?' · المخطط '+fmt(x.pv):'')+(x.acts?' · '+x.acts+' نشاط':''));
+    g+='<g data-pday="'+x.d+'" style="cursor:pointer"><title>'+ttl+'</title><rect x="'+(L+cw*i)+'" y="'+T+'" width="'+cw+'" height="'+(H-T-Bm)+'" fill="transparent"/>'+(a?'<rect x="'+cx+'" y="'+y(a)+'" width="'+bw+'" height="'+(y(0)-y(a))+'" fill="#0e7c86" rx="2"/>':'')+(b?'<rect x="'+cx+'" y="'+y(a+b)+'" width="'+bw+'" height="'+(y(a)-y(a+b))+'" fill="#e07a1f" rx="2"/>':'')+(x.d===d?'<rect x="'+(L+cw*i)+'" y="'+T+'" width="'+cw+'" height="'+(H-T-Bm)+'" fill="none" stroke="#1d3557" stroke-dasharray="3 2"/>':'')+'</g>';
+    if((n-1-i)%(n>31?7:n>14?3:1)===0) g+='<text x="'+(L+cw*i+cw/2)+'" y="'+(H-Bm+14)+'" font-size="10" text-anchor="middle" fill="#6b7785">'+x.d.slice(8,10)+'/'+x.d.slice(5,7)+'</text>'; });
+  if(!isLen&&pvT>0) g+='<polyline fill="none" stroke="#8d99ae" stroke-width="2" stroke-dasharray="5 4" points="'+D.map((x,i)=>(L+cw*i+cw/2)+','+y(x.pv)).join(' ')+'"/>';
+  const avg=work?tot/work:0, pvAvg=pvT/n; const subT=D.reduce((t,x)=>t+(isLen?x.lenSub:x.sub),0); const subBy={}; D.forEach(x=>Object.entries(x.subs).forEach(([k,v])=>subBy[k]=(subBy[k]||0)+v));
+  const u=isLen?' م':' ريال', f1=v=>isLen?fmt(v,1):fmt(v);
+  const opt=(id,cur,list)=>'<select id="'+id+'">'+list.map(([v,t])=>'<option value="'+v+'"'+(String(cur)===String(v)?' selected':'')+'>'+t+'</option>').join('')+'</select>';
+  let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">الأداء اليومي</h2><div class="row noprint"><label class="f">المؤشر'+opt('pfMet',met,[['val','قيمة الأعمال المنفذة (ريال)'],['len','الأطوال المنفذة (م)']])+'</label><label class="f">الفترة'+opt('pfDays',n,[[14,'آخر 14 يوم'],[30,'آخر 30 يوم'],[60,'آخر 60 يوم']])+'</label></div></div>';
+  h+='<p class="muted">من التقارير اليومية حتى يوم '+esc(d)+'. '+(isLen?'الطول المنفذ في الأنشطة.':'قيمة الأعمال = الكمية المنفذة × سعر الوحدة في جدول الكميات.')+' اضغط على أي عمود لفتح يومية ذلك اليوم.</p>';
+  if(!tot) h+='<div class="info">لا توجد أعمال مسجلة في التقارير اليومية خلال هذه الفترة. سيظهر الرسم تلقائيًا مع إدخال التقارير اليومية.</div>';
+  h+='<div class="kpis">'+'<div class="kpi"><div class="l">إجمالي الفترة</div><div class="v">'+f1(tot)+'</div><div class="muted" style="font-size:11px">'+u.trim()+'</div></div>'+'<div class="kpi"><div class="l">متوسط يوم العمل</div><div class="v">'+f1(avg)+'</div><div class="muted" style="font-size:11px">'+work+' يوم عمل من '+n+'</div></div>'+
+    (isLen?'':'<div class="kpi '+(pvT&&tot<pvT?'r':'g')+'"><div class="l">المنفذ إلى المخطط</div><div class="v">'+(pvT?fmt(tot/pvT*100,0)+'%':'-')+'</div><div class="muted" style="font-size:11px">'+(pvT?'المخطط اليومي '+fmt(pvAvg):'لا توجد خطة مربوطة')+'</div></div>')+
+    '<div class="kpi o"><div class="l">نصيب مقاولي الباطن</div><div class="v">'+(tot?fmt(subT/tot*100,0)+'%':'-')+'</div><div class="muted" style="font-size:11px">'+f1(subT)+u+'</div></div></div>';
+  h+='<div style="overflow-x:auto"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;min-width:560px;height:auto;direction:ltr" id="pfSvg">'+g+'</svg></div>';
+  h+='<div class="lg" style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px"><span><i style="display:inline-block;width:12px;height:12px;background:#0e7c86;border-radius:2px;margin-left:4px"></i>ذاتي</span><span><i style="display:inline-block;width:12px;height:12px;background:#e07a1f;border-radius:2px;margin-left:4px"></i>مقاول باطن</span>'+(isLen?'':'<span><i style="display:inline-block;width:18px;border-top:2px dashed #8d99ae;margin-left:4px;vertical-align:middle"></i>المخطط اليومي</span>')+'</div>';
+  const sb=Object.entries(subBy).filter(([k,v])=>v>0).sort((a,b)=>b[1]-a[1]); if(sb.length&&!isLen) h+='<p class="muted" style="margin-top:6px">مقاولو الباطن في الفترة: '+sb.map(([k,v])=>esc(k)+' '+fmt(v)).join(' · ')+'</p>';
+  return h+'</div>'; }
 function pctKpis(code, d){ const P=projPct(code,d); const k=(l,v,c,sub)=>'<div class="kpi '+c+'"><div class="l">'+l+'</div><div class="v">'+(v===null?'-':fmt(v*100,1)+'%')+'</div>'+(sub?'<div class="muted" style="font-size:11px">'+sub+'</div>':'')+'</div>';
   const late=P.planned!==null&&P.executed!==null&&P.executed<P.planned;
   return '<div class="kpis">'+k('نسبة المدة المنقضية',P.elapsed,'',P.start&&P.end?esc(P.start)+' ← '+esc(P.end):'تواريخ المشروع ناقصة')+k('نسبة الأعمال المنفذة',P.executed,late?'r':'g','قيمة المنفذ '+fmt(P.ev)+' من '+fmt(P.bac))+k('نسبة الأعمال المخطط تنفيذها',P.planned,'o',P.planned===null?'لا يوجد جدول زمني مربوط':'المخطط '+fmt(P.pv))+'</div>'; }
@@ -2145,7 +2178,7 @@ function vDaily(m){
     (!st.pay?'<div class="warn">افتح ملف الرواتب لتظهر أسماء الموظفين وتُحسب تكلفتهم.</div>':'')+(!B.length&&code?'<div class="warn">ليس لهذا المشروع جدول كميات بعد، لذا فقائمة أنواع النشاط والبنود فارغة. تضيفه الإدارة من شاشة المشاريع.</div>':'')+
     (code&&!SV.length?'<div class="warn">ليس لهذا المشروع قائمة حصر بعد، لذا يُكتب الموقع يدويًا. حمّل القائمة من شاشة «الشبكات والخطوط».</div>':'')+'</div>';
   if(!code){ m.innerHTML=h; bindTop(); return; }
-  h+=approvalCard(code,d)+pctKpis(code,d);
+  h+=approvalCard(code,d)+pctKpis(code,d)+perfCard(code,d);
   const AL=qtyAlerts(code,d);
   if(AL.length) h+='<div class="card"><h2>تنبيه كميات جدول الكميات</h2>'+AL.slice(0,12).map(a=>'<div class="'+(a.full?'warn neg':'warn')+'">بند <b>'+esc(a.it)+'</b> '+esc(a.desc.slice(0,70))+': المنفذ '+fmt(a.q,2)+' من '+fmt(a.ap,2)+' '+esc(a.unit)+' ('+fmt(a.pct*100,0)+'%)'+(a.over?'، <b>تجاوز الكمية المعتمدة بـ '+fmt(a.q-a.ap,2)+'</b>':a.full?'، <b>اكتملت الكمية</b>':'، قاربت على الاكتمال')+'</div>').join('')+(AL.length>12?'<p class="muted">و'+(AL.length-12)+' بند آخر.</p>':'')+'</div>';
   // القوائم
@@ -2161,6 +2194,7 @@ function vDaily(m){
     '<div class="card"><h2>مصروفات أخرى</h2><p class="muted">نقل أو مصنعيات أو نثريات أو أي مصروف آخر. إذا كتبت رقم البند يُحمَّل على البند، وإذا تركته فارغًا يُحتسب غير مباشر. إذا كان المبلغ إجمالي شهر فاختر «على الشهر».</p><div id="tX"></div></div><div class="card"><h2>تكلفة اليوم</h2><div id="dayCost"></div></div>';
   m.innerHTML=h; bindTop(); bindApproval(code,d);
   const re=()=>{ const y=window.scrollY; vDaily(document.getElementById('main')); window.scrollTo(0,y); };
+  { const pm=document.getElementById('pfMet'), pd=document.getElementById('pfDays'); if(pm) pm.onchange=()=>{ st.ui.perfMet=pm.value; re(); }; if(pd) pd.onchange=()=>{ st.ui.perfDays=+pd.value; re(); }; document.querySelectorAll('[data-pday]').forEach(g=>g.addEventListener('click',()=>{ st.ui.date=g.dataset.pday; re(); })); }
   const box=document.getElementById('acts');
   if(!acts.length) box.innerHTML='<div class="empty">لا توجد أنشطة لهذا اليوم. اضغط «إضافة نشاط».</div>';
   const ex=execQty(code,d);
@@ -2196,6 +2230,10 @@ function vDaily(m){
     if(b){ const ap=approvedQty(b); const done=ex[str(b['رقم البند'])]||0; const before=done-num(a['الكمية المنفذة']); const pct=ap?done/ap:0; const w=(setting('qty_warn_pct')||90)/100;
       c+='<div class="'+(pct>=1?'warn neg':pct>=w?'warn':'info')+'">'+esc(str(b['وصف البند']).slice(0,110))+'<br>الكمية المعتمدة '+fmt(ap,2)+' '+esc(str(b['الوحدة']))+(num(b['الكمية المعدلة'])?' (معدلة، والتعاقدية '+fmt(num(b['الكمية التعاقدية']),2)+')':'')+' · المنفذ قبل هذا النشاط '+fmt(before,2)+' · بعده '+fmt(done,2)+' ('+fmt(pct*100,1)+'%)'+(done>ap+1e-9?' · <b>تجاوز الكمية المعتمدة بـ '+fmt(done-ap,2)+'</b>':pct>=1?' · <b>اكتملت الكمية</b>':pct>=w?' · <b>قاربت على الاكتمال</b>':'')+'<div class="bar" style="margin-top:4px"><i style="width:'+Math.min(100,pct*100)+'%;background:'+(pct>=1?'#B3261E':pct>=w?'#E07B24':'#1E7B45')+'"></i></div></div>'; }
     if(isNet) c+='<div class="row">'+inp('الطول المنفذ (م)','الطول المنفذ (م)','number')+sel('المرحلة',permitStages(code).list,'المرحلة')+inp('رقم أمر العمل','رقم أمر العمل')+inp('رقم التصريح','رقم التصريح',null,' list="dPm'+ai+'"')+datalist('dPm'+ai,st.db.permits.filter(r=>str(r['كود المشروع'])===code).map(r=>[str(r['رقم التصريح']),[str(r['رقم الخط / المنطقة']),num(r['طول التصريح (م)'])?fmt(num(r['طول التصريح (م)']))+' م':''].filter(Boolean).join(' · ')]))+inp('طول التصريح (م)','طول التصريح (م)','number')+inp('عرض الحفرية (م)','عرض الحفرية (م)','number')+'</div>';
+    { const SUBS=[...new Set(st.db.subs.filter(x=>str(x['كود المشروع'])===code).map(x=>str(x['اسم المقاول']).trim()).filter(Boolean))]; const isSub=str(a['جهة التنفيذ'])==='مقاول باطن'; const cur=str(a['اسم مقاول الباطن']);
+      c+='<h4>جهة التنفيذ</h4><div class="row">'+sel('جهة التنفيذ',[['ذاتي','ذاتي (عمالة ومعدات الشركة)'],['مقاول باطن','مقاول باطن']],'تُنفذ الأعمال بواسطة');
+      if(isSub){ c+=sel('اسم مقاول الباطن',SUBS.concat(cur&&!SUBS.includes(cur)?[cur]:[]),'اسم مقاول الباطن'); if(!SUBS.length) c+='<div class="warn">لا يوجد مقاول باطن مسجل على هذا المشروع. سجّله أولًا من صفحة «المقاولين الباطن».</div>'; else if(!cur) c+='<div class="warn">اختر اسم المقاول.</div>'; }
+      c+='</div>'; }
     c+='<div class="row">'+inp('ملاحظات','ملاحظات',null,' style="min-width:260px"')+'</div>';
     c+='<h4>د. المواد الخام المستهلكة</h4><div id="am'+ai+'"></div><h4>ه. المعدات المستخدمة</h4><div id="ae'+ai+'"></div><h4>العمالة</h4><div id="al'+ai+'"></div>';
     c+='<h4>و. صور الموقع (توضح السلامة والمعدات والأعمال)</h4><div class="row noprint"><label class="btn primary">📷 صورة بداية اليوم<input type="file" accept="image/*" capture="environment" multiple class="hidden" data-ph="بداية اليوم" data-pa="'+esc(n)+'"></label><label class="btn primary">📷 صورة نهاية اليوم<input type="file" accept="image/*" capture="environment" multiple class="hidden" data-ph="نهاية اليوم" data-pa="'+esc(n)+'"></label></div><div class="row" id="ap'+ai+'"></div>';
@@ -2219,6 +2257,7 @@ function vDaily(m){
     if(c==='رقم الخط / المنطقة'){ const rs=SV.filter(r=>str(r['رقم الخط / المنطقة'])===str(v)&&str(r['النوع'])!=='منهل'); if(rs.length===1){ a['من منهل / عقدة']=str(rs[0]['من منهل / عقدة']); a['إلى منهل / عقدة']=str(rs[0]['إلى منهل / عقدة']); } else { a['من منهل / عقدة']=''; a['إلى منهل / عقدة']=''; } if(rs[0]&&!str(a['الزون / الحي'])) a['الزون / الحي']=str(rs[0]['الزون / الحي']);
       const prev=st.db.dayActs.filter(x=>x!==a&&str(x['كود المشروع'])===code&&str(x['رقم الخط / المنطقة'])===str(v)&&x['التاريخ']<=d).sort((p,q)=>p['التاريخ']<q['التاريخ']?1:-1); ['رقم أمر العمل','رقم التصريح','طول التصريح (م)','عرض الحفرية (م)'].forEach(k=>{ if(a[k]===''||a[k]===undefined){ const p=prev.find(x=>x[k]!==''&&x[k]!==undefined&&x[k]!==null); if(p) a[k]=p[k]; } }); }
     if(c==='رقم التصريح'){ const pm=st.db.permits.find(r=>str(r['كود المشروع'])===code&&str(r['رقم التصريح']).replace(/[\s\-_/\\.]+/g,'').toUpperCase()===str(v).replace(/[\s\-_/\\.]+/g,'').toUpperCase()); if(pm){ if(num(pm['طول التصريح (م)'])) a['طول التصريح (م)']=num(pm['طول التصريح (م)']); if(str(pm['رقم أمر العمل'])&&!str(a['رقم أمر العمل'])) a['رقم أمر العمل']=str(pm['رقم أمر العمل']); if(str(pm['رقم الخط / المنطقة'])&&!str(a['رقم الخط / المنطقة'])) a['رقم الخط / المنطقة']=str(pm['رقم الخط / المنطقة']); } }
+    if(c==='جهة التنفيذ'&&v!=='مقاول باطن') a['اسم مقاول الباطن']='';
     if(c==='رقم البند'){ const bb=B.find(x=>str(x['رقم البند'])===str(v)); if(bb) a['نوع النشاط']=str(bb['نوع النشاط'])||'أعمال أخرى'; }
     if(c==='نوع النشاط'){ const bb=B.find(x=>str(x['رقم البند'])===str(a['رقم البند'])); if(bb&&(str(bb['نوع النشاط'])||'أعمال أخرى')!==str(v)) a['رقم البند']=''; }
     if(['رقم البند','رقم الخط / المنطقة'].includes(c)) syncKids(a);
@@ -2465,6 +2504,9 @@ function moneyAgg(r){ const it={}, tot={ev:0,direct:0,indirect:0};
   return {items, tot, allInd, unalloc, net: tot.ev-tot.direct-allInd}; }
 function moneyHtml(r, title, opts={}){ const A=moneyAgg(r); const cls=v=>v<0?'neg':'pos'; const mc=opts.multi?1:0;
   let h='<h3>'+esc(title)+'</h3><div class="kpis"><div class="kpi g"><div class="l">قيمة المنفذ بسعر البيع</div><div class="v">'+fmt(A.tot.ev)+'</div></div><div class="kpi o"><div class="l">التكلفة المباشرة على البنود</div><div class="v">'+fmt(A.tot.direct)+'</div></div><div class="kpi '+(A.tot.ev-A.tot.direct<0?'r':'g')+'"><div class="l">الفرق المباشر</div><div class="v">'+fmt(A.tot.ev-A.tot.direct)+'</div></div><div class="kpi o"><div class="l">غير مباشر (رواتب، معدات شهرية، مصروفات)</div><div class="v">'+fmt(A.allInd)+'</div></div><div class="kpi '+(A.net<0?'r':'g')+'"><div class="l">صافي الربح / الخسارة</div><div class="v">'+fmt(A.net)+'</div></div></div>';
+  const kpiEnd0=h.length;
+  if(A.tot.ev<=0&&A.allInd>0) h+='<div class="warn">لا توجد إنتاجية مسجلة في هذه الفترة، فالتكلفة الظاهرة (رواتب الكادر والمعدات الشهرية) بدون إنتاج مقابل، ولا تعني خسارة فعلية. راجع العرض الشهري أدناه.</div>';
+  const kpiEnd=h.length;
   h+='<div class="tw"><table><thead><tr>'+(mc?'<th>المشروع</th>':'')+'<th>البند</th><th>الوصف</th><th>الكمية</th><th>سعر البيع</th><th>قيمة البيع</th><th>عمالة</th><th>معدات</th><th>مواد</th><th>مصروفات ومقاولين</th><th>التكلفة المباشرة</th><th>تكلفة الوحدة</th><th>الفرق المباشر</th><th>نصيبه من غير المباشر</th><th>الصافي</th></tr></thead><tbody>';
   if(!A.items.length) h+='<tr><td colspan="'+(14+mc)+'" class="empty">لا توجد كميات أو تكاليف على بنود في هذه الفترة.</td></tr>';
   A.items.forEach(a=>{ h+='<tr>'+(mc?'<td>'+esc(a.project)+'</td>':'')+'<td>'+esc(a.item)+'</td><td class="wraptxt">'+esc(String(a.desc))+'</td><td class="n">'+fmt(a.qty,2)+' '+esc(a.unit)+'</td><td class="n">'+fmt(a.rate,2)+'</td><td class="n">'+fmt(a.ev,2)+'</td><td class="n">'+fmt(a.labor,2)+'</td><td class="n">'+fmt(a.equip,2)+'</td><td class="n">'+fmt(a.materials,2)+'</td><td class="n">'+fmt(a.other,2)+'</td><td class="n"><b>'+fmt(a.direct,2)+'</b></td><td class="n">'+(a.qty>0?fmt(a.direct/a.qty,2):'-')+'</td><td class="n '+cls(a.ev-a.direct)+'">'+fmt(a.ev-a.direct,2)+'</td><td class="n">'+fmt(a.indirect,2)+'</td><td class="n '+cls(a.ev-a.direct-a.indirect)+'"><b>'+fmt(a.ev-a.direct-a.indirect,2)+'</b></td></tr>'; });
@@ -2472,8 +2514,26 @@ function moneyHtml(r, title, opts={}){ const A=moneyAgg(r); const cls=v=>v<0?'ne
   h+='</tbody><tfoot><tr><td colspan="'+(4+mc)+'">الإجمالي</td><td class="n">'+fmt(A.tot.ev,2)+'</td><td colspan="4"></td><td class="n">'+fmt(A.tot.direct,2)+'</td><td></td><td class="n">'+fmt(A.tot.ev-A.tot.direct,2)+'</td><td class="n">'+fmt(A.allInd,2)+'</td><td class="n">'+fmt(A.net,2)+'</td></tr></tfoot></table></div>';
   const acts=r.activities.filter(a=>a.earned||a.direct);
   if(acts.length){ h+='<h3>حسب النشاط (الجدول الزمني)</h3><div class="tw"><table><thead><tr>'+(mc?'<th>المشروع</th>':'')+'<th>النشاط</th><th>الاسم</th><th>البند</th><th>الكمية</th><th>قيمة البيع</th><th>التكلفة المباشرة</th><th>الفرق</th></tr></thead><tbody>'+acts.map(a=>'<tr>'+(mc?'<td>'+esc(a.project)+'</td>':'')+'<td>'+esc(a.activity)+'</td><td>'+esc(String(a.name).slice(0,50))+'</td><td>'+esc(a.item)+'</td><td class="n">'+fmt(a.qty,2)+'</td><td class="n">'+fmt(a.earned,2)+'</td><td class="n">'+fmt(a.direct,2)+'</td><td class="n '+cls(a.variance)+'">'+fmt(a.variance,2)+'</td></tr>').join('')+'</tbody></table></div>'; }
-  if(opts.daily){ let ce=0,cc=0; const byD={}; r.days.forEach(d=>{ const o=byD[d.date]=byD[d.date]||{ev:0,cost:0}; o.ev+=d.earned; o.cost+=d.total; });
-    h+='<h3>يومًا بيوم</h3><div class="tw"><table><thead><tr><th>التاريخ</th><th>قيمة البيع</th><th>التكلفة الكاملة</th><th>ربح / خسارة اليوم</th><th>تراكمي البيع</th><th>تراكمي التكلفة</th><th>تراكمي الربح / الخسارة</th></tr></thead><tbody>'+Object.keys(byD).sort().map(k=>{ const o=byD[k]; ce+=o.ev; cc+=o.cost; return '<tr><td>'+k+'</td><td class="n">'+fmt(o.ev,2)+'</td><td class="n">'+fmt(o.cost,2)+'</td><td class="n '+cls(o.ev-o.cost)+'">'+fmt(o.ev-o.cost,2)+'</td><td class="n">'+fmt(ce,2)+'</td><td class="n">'+fmt(cc,2)+'</td><td class="n '+cls(ce-cc)+'"><b>'+fmt(ce-cc,2)+'</b></td></tr>'; }).join('')+'</tbody></table></div>'; }
+  if(opts.daily){ const hRest=h.slice(kpiEnd); h=h.slice(0,kpiEnd); const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']; const mName=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4);
+    const ind=d=>d.labIndirect+d.equipIdle+d.expIndirect; const noPay=new Set(r.noPayMonths||[]); const byM={};
+    r.days.forEach(d=>{ const k=d.date.slice(0,7); const o=byM[k]=byM[k]||{ev:0,direct:0,staff:0,idle:0,expInd:0,cost:0}; o.ev+=d.earned; o.staff+=d.labIndirect; o.idle+=d.equipIdle; o.expInd+=d.expIndirect; o.cost+=d.total; o.direct+=d.total-ind(d); });
+    (r.noPayMonths||[]).forEach(k=>{ byM[k]=byM[k]||{ev:0,direct:0,staff:0,idle:0,expInd:0,cost:0}; });
+    const Ms=Object.keys(byM).sort(); let ce=0,cc=0; const noProd=Ms.filter(k=>byM[k].ev<=0&&byM[k].cost>0);
+    h+='<h3>شهرًا بشهر</h3><p class="muted">قيمة الأعمال المنفذة من ملفات المتابعة واليوميات، قدام تكلفة نفس الشهر. الشهر الذي لم تُسجل له إنتاجية بعد لا يُحسب له ربح أو خسارة، ولا يدخل في التراكمي.</p>';
+    h+='<div class="tw"><table><thead><tr><th>الشهر</th><th>قيمة الأعمال المنفذة</th><th>التكلفة المباشرة (على البنود)</th><th>رواتب الكادر</th><th>معدات متوقفة / شهرية</th><th>مصروفات غير مباشرة</th><th>إجمالي التكلفة</th><th>ربح / خسارة الشهر</th><th>التراكمي</th><th>ملاحظة</th></tr></thead><tbody>'+
+      (Ms.length?Ms.map(k=>{ const o=byM[k]; const has=o.ev>0; if(has){ ce+=o.ev; cc+=o.cost; } const notes=[]; if(noPay.has(k)) notes.push('لا توجد بيانات رواتب لهذا الشهر، لذا رواتب الكادر غير محسوبة'); if(!has&&o.cost>0) notes.push('لم تُسجل إنتاجية هذا الشهر بعد');
+        return '<tr><td>'+esc(mName(k))+'</td><td class="n">'+(has?fmt(o.ev,2):'<span class="muted">لم تُسجل</span>')+'</td><td class="n">'+fmt(o.direct,2)+'</td><td class="n">'+(noPay.has(k)?'<span class="muted">لا توجد بيانات</span>':fmt(o.staff,2))+'</td><td class="n">'+fmt(o.idle,2)+'</td><td class="n">'+fmt(o.expInd,2)+'</td><td class="n"><b>'+fmt(o.cost,2)+'</b></td><td class="n '+(has?cls(o.ev-o.cost):'')+'">'+(has?fmt(o.ev-o.cost,2):'<span class="muted">-</span>')+'</td><td class="n '+(cc?cls(ce-cc):'')+'">'+(ce||cc?'<b>'+fmt(ce-cc,2)+'</b>':'<span class="muted">-</span>')+'</td><td class="wraptxt muted">'+esc(notes.join('، '))+'</td></tr>'; }).join(''):'<tr><td colspan="10" class="empty">لا توجد بيانات في هذه الفترة.</td></tr>')+'</tbody></table></div>';
+    if(noProd.length) h+='<div class="info">'+esc(noProd.map(mName).join('، '))+': التكلفة مسجلة لكن الإنتاجية لم تُسجل بعد، لذا لا تُعد خسارة. تظهر النتيجة بعد إدخال إنتاجية الشهر أو اليوميات.</div>';
+    if(cc&&noProd.length) h+='<div class="info">صافي الشهور التي سُجلت لها إنتاجية: <b class="'+cls(ce-cc)+'">'+fmt(ce-cc,2)+'</b>. أما «صافي الربح» في الأعلى فيشمل تكلفة '+esc(noProd.map(mName).join('، '))+' بدون إنتاجية مقابل.</div>';
+    const D0=approvalFrom(); const byD={}; r.days.forEach(d=>{ if(d.date<D0) return; const o=byD[d.date]=byD[d.date]||{ev:0,cost:0}; o.ev+=d.earned; o.cost+=d.total; });
+    const P=new Set(r.days.map(d=>d.project)); const hasDaily=dt=>['dayActs','labor','equipLog','matLog'].some(k=>(st.db[k]||[]).some(x=>x['التاريخ']===dt&&P.has(str(x['كود المشروع']))));
+    h+='<h3>يومًا بيوم (من التقارير اليومية)</h3>';
+    const ks=Object.keys(byD).sort(); if(!ks.length) h+='<div class="info">العرض اليومي يبدأ من يوميات '+esc(D0)+'. قبل ذلك راجع العرض الشهري أعلاه.</div>';
+    else { let de=0,dc=0; h+='<p class="muted">يبدأ من يوميات '+esc(D0)+'. اليوم الذي لم تُرفع له يومية لا يُحسب له ربح أو خسارة.</p><div class="tw"><table><thead><tr><th>التاريخ</th><th>قيمة البيع</th><th>التكلفة الكاملة</th><th>ربح / خسارة اليوم</th><th>تراكمي البيع</th><th>تراكمي التكلفة</th><th>تراكمي الربح / الخسارة</th></tr></thead><tbody>'+ks.map(k=>{ const o=byD[k]; const hd=hasDaily(k);
+      if(!hd) return '<tr class="muted"><td>'+esc(dayName(k)+' '+k)+'</td><td colspan="6" style="text-align:center">لا توجد يومية لهذا اليوم (تكلفة الكادر والمعدات '+fmt(o.cost,2)+' لا تُحسب خسارة)</td></tr>';
+      de+=o.ev; dc+=o.cost; return '<tr><td>'+esc(dayName(k)+' '+k)+'</td><td class="n">'+fmt(o.ev,2)+'</td><td class="n">'+fmt(o.cost,2)+'</td><td class="n '+cls(o.ev-o.cost)+'">'+fmt(o.ev-o.cost,2)+'</td><td class="n">'+fmt(de,2)+'</td><td class="n">'+fmt(dc,2)+'</td><td class="n '+cls(de-dc)+'"><b>'+fmt(de-dc,2)+'</b></td></tr>'; }).join('')+'</tbody></table></div>'; }
+    h+=hRest;
+  }
   return h; }
 
 // التكاليف والتقارير: تكلفة الشهر لكل مشروع (اللوحة القديمة) + تقرير التكلفة التفصيلي
