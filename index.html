@@ -179,6 +179,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 @media print{.rb .rbtabs{display:none}.rb .sec,.rb .k{box-shadow:none;break-inside:avoid}.rb table.t thead th{background:#0f2b46!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rb .rbtop,.rb .fl,.rb .pb>span,.rb .k::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 .fltbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}.fltbar input,.fltbar select{min-width:150px}.fltbar .muted{font-size:12px}td.wrap{white-space:normal;min-width:200px;max-width:460px;overflow-wrap:anywhere}td textarea{width:100%;min-width:260px;font-family:inherit;font-size:13px;border:1px solid transparent;background:transparent;resize:vertical;padding:3px 5px;line-height:1.4}td textarea:focus{border-color:var(--orange);background:#fff;outline:none}
+nav .ng{color:#8ea3c4;font-size:11px;padding:0 6px 0 2px;border-inline-start:1px solid rgba(255,255,255,.18);margin-inline-start:6px;align-self:center;white-space:nowrap}nav .ng[data-g="1"]{border:0;margin:0}nav .ng.hidden{display:none}
 </style>
 </head>
 <body>
@@ -196,20 +197,22 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   <input type="file" id="fDb" accept=".xlsx" class="hidden"><input type="file" id="fPay" accept=".xlsx" class="hidden"><input type="file" id="fImp" accept=".xlsx,.xls" class="hidden">
 </header>
 <nav id="nav">
-  <button data-tab="board" class="active">لوحة متابعة المشاريع</button>
-  <button data-tab="portfolio">لوحة المشاريع (المكتب الرئيسي)</button>
-  <button data-tab="dash">لوحة المتابعة</button>
-  <button data-tab="projects">المشاريع وجدول الكميات</button>
+  <span class="ng" data-g="1">المتابعة</span>
+  <button data-tab="board" class="active">لوحة المشاريع</button>
+  <button data-tab="reports">التكاليف والتقارير</button>
+  <button data-tab="issues">المشاكل</button>
+  <span class="ng" data-g="2">الموقع</span>
   <button data-tab="daily">اليومية</button>
-  <button data-tab="prices">الأسعار والمستخدمين</button>
-  <button data-tab="emps">موظفو المشروع</button>
-  <button data-tab="wo">أوامر العمل والمستخلصات</button>
-  <button data-tab="subs">المقاولين الباطن</button>
   <button data-tab="lines">الشبكات والخطوط</button>
   <button data-tab="maps">الخرائط والرسومات</button>
+  <span class="ng" data-g="3">العقود</span>
+  <button data-tab="projects">المشاريع وجدول الكميات</button>
+  <button data-tab="wo">أوامر العمل والمستخلصات</button>
+  <button data-tab="subs">المقاولين الباطن</button>
+  <span class="ng" data-g="4">الموارد</span>
+  <button data-tab="emps">موظفو المشروع (الرواتب)</button>
   <button data-tab="moves">حركة المعدات</button>
-  <button data-tab="reports">التقارير</button>
-  <button data-tab="issues">المشاكل</button>
+  <button data-tab="prices">الأسعار والمستخدمين</button>
 </nav>
 <main id="main"></main>
 <button id="bIssue" class="btn noprint" style="position:fixed;bottom:14px;left:14px;z-index:30;background:#B3261E;color:#fff;border-color:#B3261E;box-shadow:0 3px 10px rgba(0,0,0,.2)">عندي مشكلة</button>
@@ -720,19 +723,20 @@ function lockPage(m){ if(!isViewOnly()) return;
   m.querySelectorAll('[data-del],[data-delact],[data-mdel],[data-mvdel],[data-add],#bAddAct,#bCopy,#bImpBoq,#bImpDaily,#bImpXer,#bPdf,#bPdfOwner,#bSvImp,#bWoImp,#bMvImp,#mvAdd,#bApOk,#bApNo,#apNote').forEach(x=>x.style.display='none');
   m.querySelectorAll('label.btn').forEach(l=>{ const f=l.querySelector('input[type=file]'); if(f&&f.id!=='fKmz') l.style.display='none'; });
   m.querySelectorAll('[data-ri],[data-af],[data-mri],[data-r],[data-zst],[data-ph]').forEach(x=>{ if(x.matches('input,select,textarea')) x.disabled=true; }); }
-function render(){ const m=document.getElementById('main'); userSelect(); const tabs=allowedTabs();
+function render(){ const m=document.getElementById('main'); userSelect(); if(st.tab==='dash'){ st.tab='reports'; st.ui.repTab='month'; } if(st.tab==='portfolio'){ st.tab='board'; RB.tab='cmp'; } const tabs=allowedTabs();
   document.querySelectorAll('#nav button').forEach(b=>{ b.classList.toggle('hidden',!tabs.includes(b.dataset.tab)); });
   if(!tabs.includes(st.tab)) st.tab=tabs[0]||'daily';
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===st.tab));
+  document.querySelectorAll('#nav .ng').forEach(g=>{ let x=g.nextElementSibling, any=false; while(x&&x.tagName==='BUTTON'){ if(!x.classList.contains('hidden')) any=true; x=x.nextElementSibling; } g.classList.toggle('hidden',!any); });
   if(!st.db){ m.innerHTML=needDb(); return; }
   if(st.ui.project && !canSee(st.ui.project)) st.ui.project='';
-  ({board:vBoard,portfolio:vPortfolio,dash:vDash,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vReports,wo:vWO,subs:vSubs,issues:vIssues,moves:vMoves})[st.tab](m); lockPage(m); issueBadge(); }
+  ({board:vBoard,portfolio:vBoard,dash:vCosts,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vCosts,wo:vWO,subs:vSubs,issues:vIssues,moves:vMoves})[st.tab](m); lockPage(m); issueBadge(); }
 // ---------- الدخول التجريبي والصلاحيات ----------
 function curUser(){ if(st.cloudMe) return st.cloudMe; if(!st.db||!st.loginAs) return null; return st.db.users.find(u=>str(u['اسم المستخدم'])===st.loginAs)||null; }
 function curRole(){ const u=curUser(); const r=u?(str(u['الدور'])||'عرض فقط'):'مدير النظام'; return ROLE_ALIAS[r]||r; }
 function userList(k){ const u=curUser(); return u?str(u[k]).split(/[،,\s]+/).map(x=>x.trim()).filter(Boolean):[]; }
 function isDemo(code){ return /^DEMO-/.test(String(code||'')); }
-function allowedTabs(){ const all=[...document.querySelectorAll('#nav button')].map(b=>b.dataset.tab); const ut=userList('الشاشات'); const t=ut.length?ut:ROLE_TABS[curRole()]; return (t?all.filter(x=>t.includes(x)):all).filter(x=>x!=='issues'||isHead()); }
+function allowedTabs(){ const all=[...document.querySelectorAll('#nav button')].map(b=>b.dataset.tab); const ut=userList('الشاشات'); const t0=ut.length?ut:ROLE_TABS[curRole()]; const t=t0?[...new Set(t0.map(x=>({dash:'reports',portfolio:'board'})[x]||x))]:t0; return (t?all.filter(x=>t.includes(x)):all).filter(x=>x!=='issues'||isHead()); }
 function canSee(code){ const u=curUser(); if(!u) return true; const bp=userList('مشاريع اللوحة'); if(bp.length) return bp.includes(code); const a=str(u['المشاريع المسموحة']).trim(); if(!a||a==='الكل') return true; return a.split(/[،,\s]+/).map(x=>x.trim()).filter(Boolean).includes(code); }
 function userSelect(){ const s=document.getElementById('selUser'); if(!s) return; const us=st.db?st.db.users.filter(u=>str(u['اسم المستخدم'])&&str(u['الحالة'])!=='موقوف'):[];
   s.innerHTML='<option value="">مدير النظام (كل الصلاحيات)</option>'+us.map(u=>{ const n=str(u['اسم المستخدم']); return '<option value="'+esc(n)+'"'+(n===st.loginAs?' selected':'')+'>'+esc(n+' - '+str(u['الدور']))+'</option>'; }).join('');
@@ -1709,12 +1713,13 @@ async function dkPptx(){ const msg=dkMsg('جارٍ تجهيز ملف PowerPoint.
   }catch(e){ msg.textContent='تعذّر تجهيز ملف PowerPoint: '+e.message; setTimeout(()=>msg.remove(),8000); } }
 
 function vBoard(m){ const d=st.ui.pfDate||today(); const BP=userList('مشاريع اللوحة'); const Is=st.db.projects.filter(p=>!isDemo(str(p['كود المشروع']))&&(BP.length||canSee(str(p['كود المشروع'])))).map(p=>rbInfo(str(p['كود المشروع']),d)).filter(I=>I.cv||I.P.ev);
-  const C=rbCosts(d); const tabs=[['overview','نظرة عامة']].concat(Is.filter(I=>!BP.length||BP.includes(I.c)).map(I=>['p:'+I.c,({'JED-KAR':'طريق الملك عبدالعزيز (18683)','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان (44077)','TBK-WTR':'مياه تبوك (601250143)','DBA-SWR':'صرف ضباء (601250198)','JED-SWR':'خطوط جدة (401250025)','JED-BRM':'الدفاع الجوي — البريمان'})[I.c]||I.name.slice(0,26)])).concat(BP.length?[]:[['exp','المصروفات'],['sup','التوريدات والمخزون']]);
+  const C=rbCosts(d); const tabs=[['overview','نظرة عامة']].concat(Is.filter(I=>!BP.length||BP.includes(I.c)).map(I=>['p:'+I.c,({'JED-KAR':'طريق الملك عبدالعزيز (18683)','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان (44077)','TBK-WTR':'مياه تبوك (601250143)','DBA-SWR':'صرف ضباء (601250198)','JED-SWR':'خطوط جدة (401250025)','JED-BRM':'الدفاع الجوي — البريمان'})[I.c]||I.name.slice(0,26)])).concat(BP.length?[]:[['exp','المصروفات'],['sup','التوريدات والمخزون'],['cmp','مقارنة المشاريع وآخر الإدخالات']]);
   RB.lim=BP;
   if(!tabs.some(t=>t[0]===RB.tab)) RB.tab='overview';
   let h='<div class="rb"><div class="rbtop"><div><h2>لوحة متابعة المشاريع</h2><div class="sub">مشاريع إثمار للمقاولات · عرض موحد للمكتب الرئيسي</div></div><div class="sp"></div><span class="pill">حتى <input type="date" id="rbD" value="'+d+'" style="border:0;border-radius:6px;padding:2px 4px"></span><button class="btn noprint" onclick="openDeck()" style="background:#0e7c86;color:#fff;border-color:#0e7c86;font-weight:600">▶ عرض ملخص المشاريع</button><button class="btn noprint" onclick="window.print()">طباعة / PDF</button></div><div class="rbtabs">'+tabs.map(t=>'<button class="rbtab'+(t[0]===RB.tab?' on':'')+'" data-rbt="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>';
-  if(RB.tab==='overview') h+=rbOverview(d,Is,C); else if(RB.tab==='exp') h+=rbExpenses(d,Is,C); else if(RB.tab==='sup') h+=rbSupplies(d,Is); else { const I=Is.find(x=>'p:'+x.c===RB.tab); h+=rbProject(I.c,d,I,C); }
+  if(RB.tab==='cmp') h+='<div id="rbCmp"></div>'; else if(RB.tab==='overview') h+=rbOverview(d,Is,C); else if(RB.tab==='exp') h+=rbExpenses(d,Is,C); else if(RB.tab==='sup') h+=rbSupplies(d,Is); else { const I=Is.find(x=>'p:'+x.c===RB.tab); h+=rbProject(I.c,d,I,C); }
   m.innerHTML=h+'</div>';
+  if(RB.tab==='cmp'){ const cm=document.getElementById('rbCmp'); if(cm) vPortfolio(cm); }
   m.querySelectorAll('[data-rbt]').forEach(b=>b.onclick=()=>{ RB.tab=b.dataset.rbt; render(); window.scrollTo(0,0); });
   const di=document.getElementById('rbD'); if(di) di.onchange=e=>{ st.ui.pfDate=e.target.value; render(); };
   const ep=document.getElementById('rbExpP'); if(ep) ep.onchange=e=>{ RB.expP=e.target.value; render(); }; }
@@ -2447,6 +2452,11 @@ function moneyHtml(r, title, opts={}){ const A=moneyAgg(r); const cls=v=>v<0?'ne
     h+='<h3>يومًا بيوم</h3><div class="tw"><table><thead><tr><th>التاريخ</th><th>قيمة البيع</th><th>التكلفة الكاملة</th><th>ربح / خسارة اليوم</th><th>تراكمي البيع</th><th>تراكمي التكلفة</th><th>تراكمي الربح / الخسارة</th></tr></thead><tbody>'+Object.keys(byD).sort().map(k=>{ const o=byD[k]; ce+=o.ev; cc+=o.cost; return '<tr><td>'+k+'</td><td class="n">'+fmt(o.ev,2)+'</td><td class="n">'+fmt(o.cost,2)+'</td><td class="n '+cls(o.ev-o.cost)+'">'+fmt(o.ev-o.cost,2)+'</td><td class="n">'+fmt(ce,2)+'</td><td class="n">'+fmt(cc,2)+'</td><td class="n '+cls(ce-cc)+'"><b>'+fmt(ce-cc,2)+'</b></td></tr>'; }).join('')+'</tbody></table></div>'; }
   return h; }
 
+// التكاليف والتقارير: تكلفة الشهر لكل مشروع (اللوحة القديمة) + تقرير التكلفة التفصيلي
+function vCosts(m){ const t=st.ui.repTab||'month';
+  m.innerHTML='<div class="card noprint" style="padding:8px 12px"><div class="tabs2"><button class="btn'+(t==='month'?' active':'')+'" data-rpt="month">تكلفة الشهر لكل مشروع</button><button class="btn'+(t==='report'?' active':'')+'" data-rpt="report">تقرير التكلفة التفصيلي</button></div></div><div id="rpBody"></div>';
+  m.querySelectorAll('[data-rpt]').forEach(b=>b.onclick=()=>{ st.ui.repTab=b.dataset.rpt; render(); window.scrollTo(0,0); });
+  (t==='month'?vDash:vReports)(document.getElementById('rpBody')); }
 function vReports(m){
   const p=st.ui.repProject, from=st.ui.from, to=st.ui.to;
   let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="rp">'+projectOptions(p,true)+'</select></label><label class="f">من<input type="date" id="rf" value="'+from+'"></label><label class="f">إلى<input type="date" id="rt" value="'+to+'"></label><button class="btn" id="bExpR">تصدير Excel</button><button class="btn" onclick="print()">طباعة / PDF</button></div>'+(!st.pay?'<div class="warn">ملف الرواتب غير مفتوح، لذا فتكلفة الموظفين غير داخلة.</div>':'')+'</div>';
