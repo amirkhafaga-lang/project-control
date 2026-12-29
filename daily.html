@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2b45">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="اليومية">
+<title>اليومية — برنامج التحكم في المشاريع</title>
+<link rel="manifest" href="daily.webmanifest">
+<link rel="icon" href="daily-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="daily-icon.svg">
+<style>
+:root{--navy:#0d2b45;--teal:#126078;--green:#12805c;--gold:#f2b84b;--bg:#f4f7fa;--card:#fff;--ink:#142433;--muted:#687d8e;--line:#dfe8ef;--danger:#b42318;--warn:#fff4df}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
+.app{max-width:620px;margin:0 auto;min-height:100dvh;background:var(--bg);position:relative}
+header{background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;position:sticky;top:0;z-index:20;box-shadow:0 4px 18px rgba(13,43,69,.18)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:22px;font-weight:900}.sub{font-size:12px;opacity:.82;margin-top:2px}
+.iconbtn{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:11px;padding:8px 10px;font-weight:700}
+.headgrid{display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:14px}.headgrid label{font-size:11px;opacity:.85;display:block;margin-bottom:4px}
+.headgrid select,.headgrid input{width:100%;border:0;border-radius:11px;padding:11px;background:#fff;color:var(--ink);min-height:44px}
+.statusline{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:11px;font-size:12px}.pill{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);padding:5px 9px;border-radius:999px;white-space:nowrap}
+main{padding:14px 14px 118px}.notice{border-radius:14px;padding:11px 12px;margin-bottom:12px;font-size:13px;line-height:1.65}.notice.ok{background:#e8f6ef;border:1px solid #bfe5d2;color:#17603d}.notice.warn{background:var(--warn);border:1px solid #f3d49a;color:#7a5510}.notice.err{background:#fff0f0;border:1px solid #f3b8b3;color:#8c1d13}.notice.info{background:#e9f3f8;border:1px solid #c4dcea;color:#174b63}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px;position:sticky;top:154px;z-index:15;background:var(--bg);padding:6px 0}
+.step{border:1px solid var(--line);border-radius:13px;padding:9px 3px;background:#fff;color:#637687;font-weight:800;font-size:12px}.step span{display:block;font-size:18px;margin-bottom:2px}.step.active{background:var(--teal);border-color:var(--teal);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:12px;box-shadow:0 3px 14px rgba(20,50,75,.05)}
+.card h2{font-size:16px;margin:0 0 4px}.card h3{font-size:14px;margin:16px 0 6px}.hint{font-size:12px;color:var(--muted);line-height:1.65;margin:0 0 10px}
+label.f{font-size:12px;font-weight:750;color:#52687a;display:block;margin:10px 0 5px}input,select,textarea{width:100%;border:1px solid #cfdce6;border-radius:11px;padding:11px;background:#fbfdff;color:var(--ink);min-height:44px}textarea{resize:vertical;min-height:70px}input[readonly]{background:#eef4f7;color:#52687a}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:8px}
+.item{border:1px solid #d7e4ec;border-radius:16px;padding:12px;margin-top:11px;background:#fbfdff}.itemhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.badge{background:#e5f2f7;color:var(--teal);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:900}
+.remove{border:0;background:#fff0f0;color:var(--danger);border-radius:9px;padding:7px 10px;font-weight:750}.add{width:100%;border:1.5px dashed #7db4c6;background:#eef8fb;color:var(--teal);border-radius:13px;padding:12px;font-weight:900;margin-top:12px}
+.child{border-top:1px solid var(--line);margin-top:13px;padding-top:4px}.mini{background:#fff;border:1px solid #e2ebf1;border-radius:13px;padding:10px;margin-top:9px}
+.check{display:flex;align-items:center;gap:9px;background:#f7fafc;border:1px solid #e0eaf0;border-radius:12px;padding:11px;margin-top:8px;font-size:13px}.check input{width:auto;min-height:0}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.photo{position:relative;border-radius:12px;overflow:hidden;background:#e8eef3;aspect-ratio:1}.photo img{width:100%;height:100%;object-fit:cover;display:block}.photo button{position:absolute;top:5px;left:5px;border:0;border-radius:8px;background:rgba(0,0,0,.65);color:#fff;padding:4px 7px}.photo span{position:absolute;bottom:0;right:0;left:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:3px 5px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.summary div{background:#eef5f8;border-radius:13px;padding:11px 3px}.summary b{display:block;font-size:20px;color:#0d4d66}.summary small{color:var(--muted);font-size:11px}
+.actions{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(620px,100%);background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.35fr;gap:10px;z-index:25;backdrop-filter:blur(8px)}
+.btn{border:0;border-radius:13px;padding:13px 10px;font-weight:900}.btn.secondary{background:#e8eef3;color:#28465e}.btn.primary{background:var(--green);color:#fff}.btn.teal{background:var(--teal);color:#fff}.btn.danger{background:#fff0f0;color:var(--danger)}.btn.block{width:100%;margin-top:10px}
+.panel{display:none}.panel.active{display:block}.hidden{display:none!important}.muted{color:var(--muted);font-size:12px;line-height:1.65}.errors{margin:0;padding-right:20px;line-height:1.8;font-size:13px}
+.login{min-height:100dvh;display:grid;place-items:center;padding:18px;background:linear-gradient(150deg,var(--navy),var(--teal))}.loginbox{background:#fff;border-radius:22px;padding:24px;width:min(420px,100%);box-shadow:0 24px 70px rgba(0,0,0,.25)}.loginbox h1{margin:0 0 6px;color:var(--navy);font-size:25px}.loginbox .logo{width:58px;height:58px;border-radius:16px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-size:28px;font-weight:900;margin-bottom:14px}
+.toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);width:min(560px,calc(100% - 28px));background:var(--navy);color:#fff;border-radius:14px;padding:13px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:100;line-height:1.6}.toast.show{opacity:1;transform:translate(-50%,0)}
+.spinner{width:34px;height:34px;border:4px solid #d7e4ec;border-top-color:var(--teal);border-radius:50%;animation:spin .8s linear infinite;margin:28px auto}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:430px){.steps{top:150px}.grid3{grid-template-columns:1fr 1fr}.summary{grid-template-columns:repeat(2,1fr)}}
+</style>
+<script>window.PC_CLOUD={"url": "https://hvbnwdfknwdpjnovuxlb.supabase.co", "key": "sb_publishable_C9Kmp_ADJmMDoXMbhLT23A_ktqtykhg"};</script>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<section class="login hidden" id="loginView">
+  <form class="loginbox" id="loginForm">
+    <div class="logo">ي</div>
+    <h1>اليومية</h1>
+    <p class="muted">سجّل الدخول ببريد الشركة نفسه المستخدم في برنامج التحكم في المشاريع.</p>
+    <label class="f">البريد الإلكتروني</label>
+    <input id="loginEmail" type="email" autocomplete="username" required>
+    <label class="f">كلمة المرور</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" required>
+    <div class="notice err hidden" id="loginError" style="margin-top:12px"></div>
+    <button class="btn primary block" id="loginBtn" type="submit">دخول</button>
+    <button class="btn secondary block" id="forgotBtn" type="button">نسيت كلمة المرور</button>
+    <p class="muted">بعد الدخول، ثبّت التطبيق من زر «تثبيت» أو من قائمة المتصفح: إضافة إلى الشاشة الرئيسية.</p>
+  </form>
+</section>
+
+<section class="app hidden" id="appView">
+  <header>
+    <div class="top">
+      <div><div class="brand">اليومية</div><div class="sub" id="userLine">برنامج التحكم في المشاريع</div></div>
+      <div style="display:flex;gap:7px"><button class="iconbtn hidden" id="installBtn" type="button">تثبيت</button><button class="iconbtn" id="logoutBtn" type="button">خروج</button></div>
+    </div>
+    <div class="headgrid">
+      <div><label>المشروع</label><select id="projectSelect"></select></div>
+      <div><label>تاريخ الأعمال</label><input id="dateInput" type="date"></div>
+    </div>
+    <div class="statusline"><span class="pill" id="reportStatus">جاري التحميل</span><span id="netStatus">متصل</span></div>
+  </header>
+  <main>
+    <div id="message"></div>
+    <div class="steps" id="steps">
+      <button class="step active" data-panel="work" type="button"><span>▦</span>الأعمال</button>
+      <button class="step" data-panel="resources" type="button"><span>⚙</span>الموارد</button>
+      <button class="step" data-panel="site" type="button"><span>✓</span>الموقع</button>
+      <button class="step" data-panel="review" type="button"><span>↗</span>الإرسال</button>
+    </div>
+    <div id="content"><div class="spinner"></div></div>
+  </main>
+  <div class="actions">
+    <button class="btn secondary" id="saveBtn" type="button">حفظ على البرنامج</button>
+    <button class="btn primary" id="sendBtn" type="button">حفظ وإرسال للاعتماد</button>
+  </div>
+</section>
+<datalist id="lineList"></datalist><datalist id="materialList"></datalist><datalist id="equipmentList"></datalist><datalist id="employeeList"></datalist>
+<script>
+'use strict';
+const C=window.PC_CLOUD||{}, BASE=String(C.url||'').replace(/\/+$/,'');
+const REF_SHEETS=['projects','boq','subs','survey','lines','materials','equipment','external','settings'];
+const DAY_SHEETS=['dayActs','labor','equipLog','matLog','photos','obstacles','supplies','safety','expenses','dayApprove'];
+const STAGES=['مسح وتحديد','حفر','فرشة','تركيب المواسير','غرف التفتيش','اختبار','ردم','إعادة السفلتة','تسليم'];
+const WORK_TYPES=['حفر','تكسير أسفلت','نزح مياه','فرشة رمل','تركيب مواسير','تركيب غرف تفتيش','وصلات منزلية','اختبار ضغط','اختبار CCTV','ردم ودمك','إعادة سفلتة','تشطيب وتسليم','أعمال أخرى'];
+const OBST_CATS=['تصاريح','خدمات قائمة (كهرباء/مياه/اتصالات)','المالك / الاستشاري','مواد','معدات','عمالة','مقاول باطن','طقس','حركة المرور','أخرى'];
+const SAFETY_ITEMS=['حواجز خرسانية (نيوجرسي)','حواجز بلاستيك','أقماع مرورية','لوحات تحذيرية','شريط تحذيري','إضاءات وفلاشرات','أسوار مؤقتة','ممرات مشاة','عامل إشارة','مشرف سلامة','طفاية حريق','صندوق إسعافات'];
+const EXP_CATS=['مقاول باطن','مواد','مصنعيات','إيجار معدات يومي','إيجار معدات','نقل','ديزل','رواتب خارج المسير','إيجار سكن','إيجار مكتب','مصروفات الكامب','نثريات','عمولات بنكية','أخرى'];
+const ROLE_ALIAS={'مدير':'مدير النظام','مكتب رئيسي':'الإدارة التنفيذية','مهندس موقع':'مهندس الموقع'};
+const ROLE_TABS={'مدير النظام':null,'الإدارة التنفيذية':null,'المدير الفني':null,'إدارة الحركة':['moves'],'مدير المشروع':['board','dash','projects','daily','wo','lines','maps','subs','prices','emps','moves','reports'],'مهندس تخطيط وتكاليف':['dash','projects','daily','wo','lines','maps','subs','prices','emps','reports'],'مهندس الموقع':['daily','subs','lines','maps'],'الإدارة المالية':['board','portfolio','dash','projects','wo','subs','prices','emps','reports'],'الموارد البشرية':['emps','prices'],'عرض فقط':['dash','wo','lines','maps','reports']};
+const $=id=>document.getElementById(id);
+const str=v=>v===null||v===undefined?'':String(v).trim();
+const num=v=>{const n=Number(String(v??'').replace(/,/g,''));return Number.isFinite(n)?n:0};
+const esc=v=>str(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o||{}));
+const todayLocal=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+let sess=null, me=null, refs={}, employees=[], allDay={}, model=null, deleted=[], pendingFiles=new Map(), deferredInstall=null, busy=false;
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),3400)}
+function message(html,type='info'){$('message').innerHTML=html?`<div class="notice ${type}">${html}</div>`:''}
+function loadSess(){try{sess=JSON.parse(localStorage.getItem('pc_sess')||'null')}catch(e){sess=null}}
+function saveSess(s){sess=s;if(s)localStorage.setItem('pc_sess',JSON.stringify(s));else localStorage.removeItem('pc_sess')}
+async function authCall(grant,body){
+  const r=await fetch(BASE+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error_description||j.msg||j.message||('خطأ '+r.status));
+  return{access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+(j.expires_in||3600)*1000,email:(j.user&&j.user.email)||body.email};
+}
+async function token(){
+  if(!sess)throw new Error('يجب تسجيل الدخول');
+  if(Date.now()>sess.expires_at-60000){const em=sess.email;saveSess(await authCall('refresh_token',{refresh_token:sess.refresh_token}));sess.email=sess.email||em;saveSess(sess)}
+  return sess.access_token;
+}
+async function api(path,opts={}){
+  const t=await token(),h=Object.assign({apikey:C.key,Authorization:'Bearer '+t},opts.headers||{});
+  if(opts.json!==undefined){h['Content-Type']='application/json';opts.body=JSON.stringify(opts.json)}
+  const r=await fetch(BASE+path,{method:opts.method||'GET',headers:h,body:opts.body});
+  if(!r.ok){const tx=await r.text();let m=tx;try{const j=JSON.parse(tx);m=j.message||j.error||tx}catch(e){}throw new Error(m)}
+  if(opts.raw)return r;
+  const tx=await r.text();return tx?JSON.parse(tx):null;
+}
+async function getAll(table,query){
+  const out=[];for(let off=0;;off+=1000){const rows=await api('/rest/v1/'+table+'?'+query+'&limit=1000&offset='+off);out.push(...rows);if(rows.length<1000)break}return out;
+}
+function role(){return ROLE_ALIAS[me?.role]||me?.role||'عرض فقط'}
+function canUseDaily(){
+  const tabs=str(me?.tabs).split(/[،,\s]+/).filter(Boolean);
+  if(tabs.length)return tabs.includes('daily');
+  const allowed=ROLE_TABS[role()];return allowed===null||allowed?.includes('daily');
+}
+function canSee(code){
+  const board=str(me?.board_projects).split(/[،,\s]+/).filter(Boolean);
+  if(board.length)return board.includes(code);
+  const p=str(me?.projects);if(!p||p==='الكل')return true;
+  return p.split(/[،,\s]+/).filter(Boolean).includes(code);
+}
+function canApprove(){return ['مدير النظام','المدير الفني'].includes(role())||(role()==='مدير المشروع'&&canSee(model.project))||(!!me?.approve_temp&&canSee(model.project))}
+function approvalFrom(){const x=(refs.settings||[]).find(r=>str(r.data['المفتاح'])==='daily_approval_from');return x&&str(x.data['القيمة'])?str(x.data['القيمة']).slice(0,10):'2026-12-28'}
+function wrapRecord(r){return{key:uid(),id:r.id||null,version:r.version??null,sheet:r.sheet,data:clone(r.data),original:JSON.stringify(r.data)}}
+function newRow(sheet,data){return{key:uid(),id:null,version:null,sheet,data:clone(data),original:null}}
+function rowsFor(sheet,project,date){return(allDay[sheet]||[]).filter(r=>str(r.data['كود المشروع'])===project&&str(r.data[sheet==='supplies'?'تاريخ التوريد':'التاريخ']).slice(0,10)===date)}
+function approvalRows(project,date){return rowsFor('dayApprove',project,date)}
+function reportStatus(project,date){
+  const a=approvalRows(project,date),last=a[a.length-1],st=last?str(last.data['الحالة']):'';
+  const has=['dayActs','labor','equipLog','matLog','expenses','safety'].some(k=>rowsFor(k,project,date).length);
+  if(date<approvalFrom())return has?'مسجل (قبل بدء الاعتماد)':'لا توجد يومية';
+  if(st==='معتمد')return'معتمد';
+  if(st==='مرفوض')return'مرفوض — يحتاج تعديل';
+  if(has||st==='بانتظار الاعتماد')return'بانتظار الاعتماد';
+  return'مسودة جديدة';
+}
+function buildModel(project,date){
+  const acts=rowsFor('dayActs',project,date).sort((a,b)=>num(a.data['رقم النشاط'])-num(b.data['رقم النشاط'])).map(r=>{
+    const n=str(r.data['رقم النشاط']);
+    const child=sheet=>rowsFor(sheet,project,date).filter(x=>str(x.data['رقم النشاط'])===n);
+    return{...r,materials:child('matLog'),equipment:child('equipLog'),labor:child('labor'),photos:child('photos')};
+  });
+  return{project,date,activities:acts,
+    obstacles:rowsFor('obstacles',project,date),supplies:rowsFor('supplies',project,date),safety:rowsFor('safety',project,date),
+    diesel:rowsFor('expenses',project,date).filter(r=>str(r.data['التصنيف'])==='ديزل'),
+    expenses:rowsFor('expenses',project,date).filter(r=>str(r.data['التصنيف'])!=='ديزل')};
+}
+function draftKey(project,date){return'daily_pwa_draft_'+project+'_'+date}
+function serializeModel(){
+  return{project:model.project,date:model.date,deleted,
+    activities:model.activities.map(a=>({...a,materials:a.materials,equipment:a.equipment,labor:a.labor,photos:a.photos})),
+    obstacles:model.obstacles,supplies:model.supplies,safety:model.safety,diesel:model.diesel,expenses:model.expenses,savedAt:new Date().toISOString()};
+}
+function saveDraft(){
+  if(!model)return;
+  try{localStorage.setItem(draftKey(model.project,model.date),JSON.stringify(serializeModel()));$('netStatus').textContent=navigator.onLine?'مسودة محفوظة على الموبايل':'بدون نت — المسودة على الموبايل'}catch(e){console.warn(e)}
+}
+function clearDraft(){if(model)localStorage.removeItem(draftKey(model.project,model.date))}
+function loadDraft(project,date){
+  try{const d=JSON.parse(localStorage.getItem(draftKey(project,date))||'null');if(!d)return false;model=d;deleted=d.deleted||[];return true}catch(e){return false}
+}
+function snapshot(){
+  try{localStorage.setItem('daily_pwa_snapshot',JSON.stringify({me,refs,employees,allDay,savedAt:new Date().toISOString()}))}catch(e){console.warn(e)}
+}
+function loadSnapshot(){
+  try{const s=JSON.parse(localStorage.getItem('daily_pwa_snapshot')||'null');if(!s)return false;me=s.me;refs=s.refs;employees=s.employees;allDay=s.allDay;return true}catch(e){return false}
+}
+async function loadData(){
+  const email=str(sess.email).toLowerCase();
+  const members=await api('/rest/v1/members?select=*&email=eq.'+encodeURIComponent(email));
+  me=members[0];
+  if(!me||!me.active)throw new Error('هذا البريد غير مسجل في البرنامج أو موقوف. تواصل مع مدير النظام.');
+  if(me.expires_at&&new Date(me.expires_at)<=new Date())throw new Error('انتهت صلاحية الدخول المؤقت. تواصل مع مدير النظام.');
+  if(!canUseDaily())throw new Error('صلاحيتك الحالية لا تشمل صفحة اليومية.');
+  const sheets=[...REF_SHEETS,...DAY_SHEETS];
+  const recs=await getAll('records','select=id,sheet,data,version&sheet=in.('+sheets.join(',')+')&order=id');
+  refs={};allDay={};REF_SHEETS.forEach(k=>refs[k]=[]);DAY_SHEETS.forEach(k=>allDay[k]=[]);
+  recs.forEach(r=>{const w=wrapRecord(r);if(refs[r.sheet])refs[r.sheet].push(w);if(allDay[r.sheet])allDay[r.sheet].push(w)});
+  try{employees=await getAll('emp_directory','select=*&order=emp_no')}catch(e){employees=[]}
+  snapshot();
+}
+function projects(){return(refs.projects||[]).map(r=>r.data).filter(p=>canSee(str(p['كود المشروع']))&&!/^DEMO-/.test(str(p['كود المشروع'])))}
+function projectName(code){const p=(refs.projects||[]).find(r=>str(r.data['كود المشروع'])===code);return p?str(p.data['اسم المشروع']):''}
+function boq(code){return(refs.boq||[]).map(r=>r.data).filter(b=>str(b['كود المشروع'])===code)}
+function subs(code){return[...new Set((refs.subs||[]).map(r=>r.data).filter(s=>str(s['كود المشروع'])===code).map(s=>str(s['اسم المقاول'])).filter(Boolean))]}
+function fillDatalists(code){
+  const lines=[...new Set([...(refs.survey||[]),...(refs.lines||[])].map(r=>r.data).filter(r=>str(r['كود المشروع'])===code).map(r=>str(r['رقم الخط / المنطقة'])).filter(Boolean))];
+  $('lineList').innerHTML=lines.map(x=>`<option value="${esc(x)}"></option>`).join('');
+  $('materialList').innerHTML=(refs.materials||[]).map(r=>`<option value="${esc(r.data['اسم الخامة'])}"></option>`).join('');
+  $('equipmentList').innerHTML=[...new Set((refs.equipment||[]).map(r=>str(r.data['اسم المعدة'])).filter(Boolean))].map(x=>`<option value="${esc(x)}"></option>`).join('');
+  $('employeeList').innerHTML=employees.map(e=>`<option value="${esc(e.name)}">${esc(e.emp_no)} — ${esc(e.job)}</option>`).join('');
+}
+function field(label,value,attrs=''){return`<label class="f">${esc(label)}</label><input value="${esc(value)}" ${attrs}>`}
+function area(label,value,attrs=''){return`<label class="f">${esc(label)}</label><textarea ${attrs}>${esc(value)}</textarea>`}
+function select(label,value,options,attrs=''){
+  const opts=[...new Set([value,...options].filter(x=>x!==undefined&&x!==null))];
+  return`<label class="f">${esc(label)}</label><select ${attrs}>${opts.map(o=>`<option value="${esc(o)}" ${str(o)===str(value)?'selected':''}>${esc(o)||'— اختر —'}</option>`).join('')}</select>`;
+}
+function bindPath(root,selector,obj,fieldName,rerender=false){
+  root.querySelectorAll(selector).forEach(el=>el.addEventListener('change',()=>{obj[fieldName]=el.type==='checkbox'?(el.checked?'نعم':''):el.value;saveDraft();if(rerender)render()}));
+}
+function activityHtml(a,i){
+  const d=a.data,b=boq(model.project).find(x=>str(x['رقم البند'])===str(d['رقم البند']));
+  const boqOptions=['',...boq(model.project).map(x=>str(x['رقم البند']))];
+  return`<div class="item" data-activity="${i}">
+    <div class="itemhead"><span class="badge">نشاط ${esc(d['رقم النشاط'])}</span><button class="remove" data-remove-activity="${i}" type="button">حذف النشاط</button></div>
+    <div class="grid2"><div>${field('الزون / الحي',d['الزون / الحي'],`data-af="الزون / الحي"`)}</div><div>${field('رقم الخط / المنطقة',d['رقم الخط / المنطقة'],`data-af="رقم الخط / المنطقة" list="lineList"`)}</div></div>
+    <div class="grid2"><div>${field('من منهل / عقدة',d['من منهل / عقدة'],`data-af="من منهل / عقدة"`)}</div><div>${field('إلى منهل / عقدة',d['إلى منهل / عقدة'],`data-af="إلى منهل / عقدة"`)}</div></div>
+    ${select('نوع النشاط',d['نوع النشاط'],['',...WORK_TYPES],`data-af="نوع النشاط"`)}
+    <label class="f">بند BOQ</label><select data-af="رقم البند">${boqOptions.map(o=>{const x=boq(model.project).find(z=>str(z['رقم البند'])===o);return`<option value="${esc(o)}" ${o===str(d['رقم البند'])?'selected':''}>${o?esc(o+' — '+str(x?.['وصف البند']).slice(0,70)):'— اختر البند —'}</option>`}).join('')}</select>
+    ${b?`<p class="hint">الوحدة: <b>${esc(b['الوحدة'])}</b> · سعر الوحدة: <b>${esc(b['سعر الوحدة'])}</b></p>`:''}
+    <div class="grid3"><div>${field('الكمية المنفذة',d['الكمية المنفذة'],`data-af="الكمية المنفذة" type="number" step="any" inputmode="decimal"`)}</div><div>${field('الطول المنفذ (م)',d['الطول المنفذ (م)'],`data-af="الطول المنفذ (م)" type="number" step="any" inputmode="decimal"`)}</div><div>${select('المرحلة',d['المرحلة'],['',...STAGES],`data-af="المرحلة"`)}</div></div>
+    <div class="grid2"><div>${field('رقم أمر العمل',d['رقم أمر العمل'],`data-af="رقم أمر العمل"`)}</div><div>${field('رقم التصريح',d['رقم التصريح'],`data-af="رقم التصريح"`)}</div></div>
+    ${select('جهة التنفيذ',d['جهة التنفيذ']||'تنفيذ ذاتي',['تنفيذ ذاتي','مقاول باطن'],`data-af="جهة التنفيذ"`)}
+    ${str(d['جهة التنفيذ'])==='مقاول باطن'?select('اسم مقاول الباطن',d['اسم مقاول الباطن'],['',...subs(model.project)],`data-af="اسم مقاول الباطن"`):''}
+    ${area('وصف العمل',d['وصف العمل'],`data-af="وصف العمل" placeholder="إيه اللي اتعمل النهارده؟"`)}
+    ${area('ملاحظات',d['ملاحظات'],`data-af="ملاحظات"`)}
+    <label class="check"><input type="checkbox" data-af="عمل خدمي بدون وزن" ${str(d['عمل خدمي بدون وزن'])==='نعم'?'checked':''}> عمل خدمي بدون وزن / بدون كمية</label>
+    <label class="check"><input type="checkbox" data-af="يحتاج مراجعة على الرسومات" ${str(d['يحتاج مراجعة على الرسومات'])==='نعم'?'checked':''}> يحتاج مراجعة على الرسومات</label>
+    ${childSection(a,i,'materials','المواد المستخدمة','إضافة مادة')}
+    ${childSection(a,i,'equipment','المعدات','إضافة معدة')}
+    ${childSection(a,i,'labor','العمالة','إضافة عامل / مجموعة')}
+    <div class="child"><h3>صور النشاط (${a.photos.length})</h3>
+      <div class="grid2"><button class="add" data-photo="${i}" type="button">تصوير / اختيار صور</button><select data-photo-time="${i}"><option>أثناء العمل</option><option>أول اليوم</option><option>آخر اليوم</option></select></div>
+      <input class="hidden" type="file" accept="image/*" capture="environment" multiple data-photo-input="${i}">
+      <div class="photos">${a.photos.map((p,pi)=>photoHtml(p,i,pi)).join('')}</div>
+    </div>
+  </div>`;
+}
+function childSection(a,ai,kind,title,addLabel){
+  return`<div class="child"><h3>${title} (${a[kind].length})</h3>${a[kind].map((r,ri)=>childHtml(r,ai,kind,ri)).join('')}<button class="add" data-add-child="${kind}" data-activity-index="${ai}" type="button">＋ ${addLabel}</button></div>`;
+}
+function childHtml(r,ai,kind,ri){
+  const d=r.data,at=`data-child="${kind}" data-ai="${ai}" data-ri="${ri}"`;
+  let fields='';
+  if(kind==='materials')fields=`${field('اسم الخامة',d['اسم الخامة'],`${at} data-cf="اسم الخامة" list="materialList"`)}<div class="grid3"><div>${field('الكمية',d['الكمية'],`${at} data-cf="الكمية" type="number" step="any"`)}</div><div>${field('الوحدة',d['الوحدة'],`${at} data-cf="الوحدة"`)}</div><div>${field('السعر',d['السعر'],`${at} data-cf="السعر" type="number" step="any"`)}</div></div>`;
+  if(kind==='equipment')fields=`${select('نوع التشغيل',d['نوع التشغيل']||'إيجار شهري',['إيجار يومي','إيجار شهري','معدات الشركة'],`${at} data-cf="نوع التشغيل"`)}${field('اسم المعدة',d['اسم المعدة'],`${at} data-cf="اسم المعدة" list="equipmentList"`)}<div class="grid3"><div>${field('كود المعدة',d['كود المعدة'],`${at} data-cf="كود المعدة"`)}</div><div>${field('ساعات التشغيل',d['ساعات التشغيل'],`${at} data-cf="ساعات التشغيل" type="number" step="any"`)}</div><div>${field('السعر اليومي',d['السعر اليومي'],`${at} data-cf="السعر اليومي" type="number" step="any"`)}</div></div>`;
+  if(kind==='labor')fields=`${select('نوع العامل',d['نوع العامل']||'موظف',['موظف','خارجي'],`${at} data-cf="نوع العامل"`)}${field('اسم العامل',d['الاسم'],`${at} data-cf="الاسم" list="employeeList"`)}${field('الرقم الوظيفي / كود العمالة',d['الرقم الوظيفي أو كود العمالة'],`${at} data-cf="الرقم الوظيفي أو كود العمالة"`)}<div class="grid3"><div>${field('العدد',d['العدد'],`${at} data-cf="العدد" type="number" step="any"`)}</div><div>${field('ساعات عادية',d['ساعات عادية'],`${at} data-cf="ساعات عادية" type="number" step="any"`)}</div><div>${field('ساعات إضافية',d['ساعات إضافية'],`${at} data-cf="ساعات إضافية" type="number" step="any"`)}</div></div>`;
+  return`<div class="mini"><div class="itemhead"><span class="badge">${ri+1}</span><button class="remove" data-remove-child="${kind}" data-ai="${ai}" data-ri="${ri}" type="button">حذف</button></div>${fields}</div>`;
+}
+function photoHtml(p,ai,pi){
+  const path=str(p.data['اسم الملف']),pending=path.startsWith('pending:');
+  return`<div class="photo" data-photo-box="${esc(path)}"><img alt="صورة موقع" data-photo-img="${esc(path)}"><button data-remove-photo="${pi}" data-ai="${ai}" type="button">×</button><span>${esc(p.data['التوقيت'])}${pending?' · بانتظار الرفع':''}</span></div>`;
+}
+function simpleSection(key,title,hint,fieldsHtml,addLabel){
+  return`<div class="card"><h2>${title} (${model[key].length})</h2><p class="hint">${hint}</p>${model[key].map((r,i)=>`<div class="mini"><div class="itemhead"><span class="badge">${i+1}</span><button class="remove" data-remove-simple="${key}" data-ri="${i}" type="button">حذف</button></div>${fieldsHtml(r,i)}</div>`).join('')}<button class="add" data-add-simple="${key}" type="button">＋ ${addLabel}</button></div>`;
+}
+function render(){
+  if(!model)return;
+  fillDatalists(model.project);
+  $('reportStatus').textContent=reportStatus(model.project,model.date);
+  $('userLine').textContent=(me?.name||me?.email||'')+' · '+role();
+  const locked=reportStatus(model.project,model.date)==='معتمد';
+  const counts={acts:model.activities.length,labor:model.activities.reduce((s,a)=>s+a.labor.reduce((x,r)=>x+(num(r.data['العدد'])||1),0),0),equip:model.activities.reduce((s,a)=>s+a.equipment.length,0),photos:model.activities.reduce((s,a)=>s+a.photos.length,0)};
+  const errors=validate(false);
+  $('content').innerHTML=`
+  ${locked?'<div class="notice warn">تقرير هذا اليوم معتمد، لذلك الإدخال مقفل حتى لا تتغير بيانات معتمدة. لو محتاج تعديل، مدير المشروع يرفضه/يعيد فتحه من البرنامج الرئيسي أولًا.</div>':''}
+  <section class="panel active" id="panel-work">
+    <div class="card"><h2>أعمال اليوم</h2><p class="hint">كل نشاط ببطاقة مستقلة، وبداخله المواد والمعدات والعمالة والصور الخاصة به.</p>
+    ${model.activities.map(activityHtml).join('')||'<p class="muted">لا توجد أنشطة مسجلة لهذا اليوم بعد.</p>'}
+    <button class="add" id="addActivity" type="button">＋ إضافة نشاط</button>
+    <button class="btn secondary block" id="copyPrevious" type="button">نسخ أنشطة آخر تقرير سابق</button></div>
+  </section>
+  <section class="panel" id="panel-resources">
+    <div class="card"><h2>ملخص الموارد</h2><p class="hint">تفاصيل العمالة والمعدات والمواد تُدخل داخل كل نشاط في تبويب الأعمال، حتى تتحسب تكلفتها على البند الصحيح.</p>
+    <div class="summary"><div><b>${counts.acts}</b><small>نشاط</small></div><div><b>${counts.labor}</b><small>عامل</small></div><div><b>${counts.equip}</b><small>معدة</small></div><div><b>${counts.photos}</b><small>صورة</small></div></div></div>
+    ${simpleSection('supplies','توريدات المواد للموقع','التوريدات التي وصلت الموقع في هذا اليوم.',(r,i)=>{const d=r.data,at=`data-simple="supplies" data-ri="${i}"`;return`${field('الوصف',d['الوصف'],`${at} data-sf="الوصف" list="materialList"`)}<div class="grid2"><div>${field('الكمية الموردة',d['الكمية الموردة'],`${at} data-sf="الكمية الموردة" type="number" step="any"`)}</div><div>${field('الوحدة',d['الوحدة'],`${at} data-sf="الوحدة"`)}</div></div><div class="grid2"><div>${field('رقم البند',d['رقم البند'],`${at} data-sf="رقم البند"`)}</div><div>${field('رقم أمر الشراء',d['رقم أمر الشراء'],`${at} data-sf="رقم أمر الشراء"`)}</div></div>${area('ملاحظات',d['ملاحظات'],`${at} data-sf="ملاحظات"`)}`},'إضافة توريد')}
+  </section>
+  <section class="panel" id="panel-site">
+    ${simpleSection('safety','السلامة','أدوات وإجراءات السلامة المستخدمة في الموقع.',(r,i)=>{const d=r.data,at=`data-simple="safety" data-ri="${i}"`;return`${select('أداة السلامة',d['أداة السلامة'],['',...SAFETY_ITEMS],`${at} data-sf="أداة السلامة"`)}<div class="grid2"><div>${field('العدد',d['العدد'],`${at} data-sf="العدد" type="number" step="any"`)}</div><div>${field('الحالة',d['الحالة'],`${at} data-sf="الحالة"`)}</div></div>${field('رقم الخط / المنطقة',d['رقم الخط / المنطقة'],`${at} data-sf="رقم الخط / المنطقة" list="lineList"`)}${area('ملاحظات',d['ملاحظات'],`${at} data-sf="ملاحظات"`)}`},'إضافة بند سلامة')}
+    ${simpleSection('obstacles','المعوقات والملاحظات','أي معوق أو ملاحظة أثرت على العمل.',(r,i)=>{const d=r.data,at=`data-simple="obstacles" data-ri="${i}"`;return`${select('النوع',d['النوع']||'معوق',['معوق','ملاحظة'],`${at} data-sf="النوع"`)}${select('التصنيف',d['التصنيف'],['',...OBST_CATS],`${at} data-sf="التصنيف"`)}${area('المعوق / الملاحظة',d['المعوق / الملاحظة'],`${at} data-sf="المعوق / الملاحظة"`)}${field('رقم الخط / المنطقة',d['رقم الخط / المنطقة'],`${at} data-sf="رقم الخط / المنطقة" list="lineList"`)}<div class="grid2"><div>${select('التأثير',d['التأثير'],['','توقف كامل','تأخير جزئي','بدون تأثير'],`${at} data-sf="التأثير"`)}</div><div>${select('الحالة',d['الحالة']||'مفتوح',['مفتوح','تم الحل'],`${at} data-sf="الحالة"`)}</div></div>`},'إضافة معوق / ملاحظة')}
+    ${simpleSection('diesel','مصروفات الديزل','كمية الديزل وسعر اللتر، والمبلغ يتحسب تلقائيًا عند الحفظ.',(r,i)=>{const d=r.data,at=`data-simple="diesel" data-ri="${i}"`;return`${field('المعدة / السيارة',d['المعدة / السيارة'],`${at} data-sf="المعدة / السيارة"`)}<div class="grid3"><div>${field('الكمية (لتر)',d['الكمية (لتر)'],`${at} data-sf="الكمية (لتر)" type="number" step="any"`)}</div><div>${field('سعر اللتر',d['سعر اللتر'],`${at} data-sf="سعر اللتر" type="number" step="any"`)}</div><div>${field('المبلغ',num(d['الكمية (لتر)'])*num(d['سعر اللتر'])||d['المبلغ'],`readonly`)}</div></div>${field('المورد / المقاول',d['المورد / المقاول'],`${at} data-sf="المورد / المقاول"`)}${area('ملاحظات',d['ملاحظات'],`${at} data-sf="ملاحظات"`)}`},'إضافة ديزل')}
+    ${simpleSection('expenses','مصروفات أخرى','المصروفات اليومية غير الديزل.',(r,i)=>{const d=r.data,at=`data-simple="expenses" data-ri="${i}"`;return`${select('التصنيف',d['التصنيف'],['',...EXP_CATS.filter(x=>x!=='ديزل')],`${at} data-sf="التصنيف"`)}${field('البيان',d['البيان'],`${at} data-sf="البيان"`)}<div class="grid2"><div>${field('المبلغ',d['المبلغ'],`${at} data-sf="المبلغ" type="number" step="any"`)}</div><div>${field('رقم البند',d['رقم البند'],`${at} data-sf="رقم البند"`)}</div></div>${field('المورد / المقاول',d['المورد / المقاول'],`${at} data-sf="المورد / المقاول"`)}${area('ملاحظات',d['ملاحظات'],`${at} data-sf="ملاحظات"`)}`},'إضافة مصروف')}
+  </section>
+  <section class="panel" id="panel-review">
+    <div class="card"><h2>مراجعة قبل الإرسال</h2><p class="hint">${esc(model.project)} — ${esc(projectName(model.project))}<br>تاريخ الأعمال: ${esc(model.date)} · الحالة: <b>${esc(reportStatus(model.project,model.date))}</b></p>
+    <div class="summary"><div><b>${counts.acts}</b><small>نشاط</small></div><div><b>${counts.labor}</b><small>عامل</small></div><div><b>${counts.equip}</b><small>معدة</small></div><div><b>${counts.photos}</b><small>صورة</small></div></div>
+    ${errors.length?`<div class="notice err" style="margin-top:12px"><b>في بيانات ناقصة:</b><ul class="errors">${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:'<div class="notice ok" style="margin-top:12px">البيانات الأساسية مكتملة وجاهزة للحفظ.</div>'}
+    <p class="muted">الحفظ على البرنامج يجعل اليومية ظاهرة في صفحة اليومية الرئيسية. الإرسال للاعتماد لا يحتسب الأعمال في التكلفة والإنتاجية إلا بعد اعتماد مدير المشروع، طبقًا لمنطق البرنامج الحالي.</p></div>
+    ${canApprove()&&counts.acts&&!locked?`<div class="card"><h2>اعتماد مدير المشروع</h2><p class="hint">لديك صلاحية اعتماد هذا التقرير بعد حفظه.</p><label class="f">ملاحظة الاعتماد / سبب الرفض</label><textarea id="approvalNote"></textarea><div class="grid2"><button class="btn primary" id="approveBtn" type="button">اعتماد التقرير</button><button class="btn danger" id="rejectBtn" type="button">رفض</button></div></div>`:''}
+  </section>`;
+  bindEvents(locked);
+  loadPhotoThumbs();
+}
+function markDeleted(row){if(row?.id)deleted.push({sheet:row.sheet,id:row.id,version:row.version})}
+function baseData(extra={}){return{'التاريخ':model.date,'كود المشروع':model.project,'أدخلها':me?.name||me?.email||'',...extra}}
+function addActivity(cloneData=null){
+  const n=Math.max(0,...model.activities.map(a=>num(a.data['رقم النشاط'])))+1;
+  const data=cloneData?clone(cloneData):{};
+  Object.assign(data,{'التاريخ':model.date,'تاريخ الإدخال':todayLocal(),'كود المشروع':model.project,'رقم النشاط':n,'أدخلها':me?.name||me?.email||''});
+  if(cloneData){data['الكمية المنفذة']='';data['الطول المنفذ (م)']='';data['ملاحظات']=''}
+  model.activities.push({...newRow('dayActs',data),materials:[],equipment:[],labor:[],photos:[]});
+}
+function addChild(ai,kind,cloneData=null){
+  const a=model.activities[ai],n=str(a.data['رقم النشاط']);
+  const sheet={materials:'matLog',equipment:'equipLog',labor:'labor'}[kind];
+  const data=cloneData?clone(cloneData):{};
+  Object.assign(data,baseData({'رقم النشاط':n,'رقم البند':str(a.data['رقم البند']),'رقم الخط / المنطقة':str(a.data['رقم الخط / المنطقة'])}));
+  if(kind==='equipment'&&!data['نوع التشغيل'])data['نوع التشغيل']='إيجار شهري';
+  if(kind==='labor'&&!data['نوع العامل'])data['نوع العامل']='موظف';
+  a[kind].push(newRow(sheet,data));
+}
+function addSimple(key){
+  const defaults={
+    obstacles:baseData({'النوع':'معوق','الحالة':'مفتوح'}),
+    supplies:{'كود المشروع':model.project,'تاريخ التوريد':model.date},
+    safety:baseData({}),
+    diesel:baseData({'التصنيف':'ديزل','البيان':'ديزل','التوزيع':'على اليوم'}),
+    expenses:baseData({'التوزيع':'على اليوم'})
+  };
+  const sheet={obstacles:'obstacles',supplies:'supplies',safety:'safety',diesel:'expenses',expenses:'expenses'}[key];
+  model[key].push(newRow(sheet,defaults[key]));
+}
+function bindEvents(locked){
+  document.querySelectorAll('.step').forEach(btn=>btn.onclick=()=>{
+    document.querySelectorAll('.step').forEach(x=>x.classList.toggle('active',x===btn));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+btn.dataset.panel));
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+  if(locked){document.querySelectorAll('#content input,#content select,#content textarea,#content button').forEach(el=>el.disabled=true);$('saveBtn').disabled=true;$('sendBtn').disabled=true;return}$('saveBtn').disabled=false;$('sendBtn').disabled=false;
+  document.querySelectorAll('[data-activity]').forEach(box=>{
+    const ai=+box.dataset.activity,a=model.activities[ai];
+    box.querySelectorAll(':scope [data-af]').forEach(el=>el.addEventListener('change',()=>{
+      const f=el.dataset.af;a.data[f]=el.type==='checkbox'?(el.checked?'نعم':''):el.value;
+      if(f==='رقم البند'){const b=boq(model.project).find(x=>str(x['رقم البند'])===el.value);if(b&&!a.data['نوع النشاط'])a.data['نوع النشاط']=str(b['نوع النشاط'])||'أعمال أخرى';[...a.materials,...a.equipment,...a.labor].forEach(r=>r.data['رقم البند']=el.value)}
+      if(f==='رقم الخط / المنطقة')[...a.equipment,...a.labor].forEach(r=>r.data['رقم الخط / المنطقة']=el.value);
+      saveDraft();if(['رقم البند','جهة التنفيذ'].includes(f))render();
+    }));
+  });
+  document.querySelectorAll('[data-child]').forEach(el=>el.addEventListener('change',()=>{
+    const a=model.activities[+el.dataset.ai],r=a[el.dataset.child][+el.dataset.ri],f=el.dataset.cf;r.data[f]=el.value;
+    if(el.dataset.child==='labor'&&f==='الاسم'){const e=employees.find(x=>str(x.name)===str(el.value));if(e){r.data['الرقم الوظيفي أو كود العمالة']=e.emp_no;r.data['نوع العامل']='موظف'}}
+    if(el.dataset.child==='materials'&&f==='اسم الخامة'){const m=(refs.materials||[]).map(x=>x.data).find(x=>str(x['اسم الخامة'])===str(el.value));if(m){r.data['كود الخامة']=m['كود الخامة'];r.data['الوحدة']=m['الوحدة'];if(!num(r.data['السعر']))r.data['السعر']=m['السعر']}}
+    if(el.dataset.child==='equipment'&&f==='اسم المعدة'){const e=(refs.equipment||[]).map(x=>x.data).find(x=>str(x['اسم المعدة'])===str(el.value)&&(!str(x['كود المشروع'])||str(x['كود المشروع'])===model.project));if(e)r.data['كود المعدة']=e['كود المعدة']}
+    saveDraft();
+  }));
+  document.querySelectorAll('[data-simple]').forEach(el=>el.addEventListener('change',()=>{
+    const r=model[el.dataset.simple][+el.dataset.ri];r.data[el.dataset.sf]=el.value;saveDraft();if(el.dataset.simple==='diesel')render();
+  }));
+  const add=$('addActivity');if(add)add.onclick=()=>{addActivity();saveDraft();render()};
+  const copy=$('copyPrevious');if(copy)copy.onclick=copyPrevious;
+  document.querySelectorAll('[data-remove-activity]').forEach(b=>b.onclick=()=>{
+    const a=model.activities[+b.dataset.removeActivity];
+    if(!confirm('تحذف نشاط '+a.data['رقم النشاط']+' بكل مواده ومعداته وعمالته وصوره من هذه اليومية؟'))return;
+    [a,...a.materials,...a.equipment,...a.labor,...a.photos].forEach(markDeleted);
+    model.activities.splice(+b.dataset.removeActivity,1);saveDraft();render();
+  });
+  document.querySelectorAll('[data-add-child]').forEach(b=>b.onclick=()=>{addChild(+b.dataset.activityIndex,b.dataset.addChild);saveDraft();render()});
+  document.querySelectorAll('[data-remove-child]').forEach(b=>b.onclick=()=>{const a=model.activities[+b.dataset.ai];markDeleted(a[b.dataset.removeChild][+b.dataset.ri]);a[b.dataset.removeChild].splice(+b.dataset.ri,1);saveDraft();render()});
+  document.querySelectorAll('[data-add-simple]').forEach(b=>b.onclick=()=>{addSimple(b.dataset.addSimple);saveDraft();render()});
+  document.querySelectorAll('[data-remove-simple]').forEach(b=>b.onclick=()=>{markDeleted(model[b.dataset.removeSimple][+b.dataset.ri]);model[b.dataset.removeSimple].splice(+b.dataset.ri,1);saveDraft();render()});
+  document.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>document.querySelector(`[data-photo-input="${b.dataset.photo}"]`).click());
+  document.querySelectorAll('[data-photo-input]').forEach(inp=>inp.onchange=()=>handlePhotos(+inp.dataset.photoInput,[...inp.files]));
+  document.querySelectorAll('[data-remove-photo]').forEach(b=>b.onclick=async()=>{
+    const a=model.activities[+b.dataset.ai],p=a.photos[+b.dataset.removePhoto],path=str(p.data['اسم الملف']);
+    if(path.startsWith('pending:')){const id=path.slice(8);pendingFiles.delete(id);await idbDelete(id)}
+    markDeleted(p);a.photos.splice(+b.dataset.removePhoto,1);saveDraft();render();
+  });
+  const approve=$('approveBtn'),reject=$('rejectBtn');
+  if(approve)approve.onclick=()=>approveReport('معتمد');
+  if(reject)reject.onclick=()=>approveReport('مرفوض');
+}
+function copyPrevious(){
+  const dates=[...new Set((allDay.dayActs||[]).filter(r=>str(r.data['كود المشروع'])===model.project&&str(r.data['التاريخ'])<model.date).map(r=>str(r.data['التاريخ']).slice(0,10)))].sort();
+  const prev=dates[dates.length-1];if(!prev)return toast('لا يوجد تقرير سابق لهذا المشروع');
+  if(model.activities.length&&!confirm('سيتم إضافة أنشطة تقرير '+prev+' إلى أنشطة اليوم الحالية. متابعة؟'))return;
+  const old=buildModel(model.project,prev);
+  old.activities.forEach(oa=>{
+    const before=model.activities.length;addActivity(oa.data);const na=model.activities[before];
+    oa.equipment.forEach(r=>addChild(before,'equipment',r.data));
+    oa.labor.forEach(r=>addChild(before,'labor',r.data));
+  });
+  saveDraft();render();toast('تم نسخ أنشطة تقرير '+prev+'، راجع الكميات قبل الحفظ');
+}
+function validate(strict=true){
+  const errors=[];
+  if(!model.activities.length)errors.push('أضف نشاطًا واحدًا على الأقل.');
+  model.activities.forEach(a=>{
+    const d=a.data,n='نشاط '+d['رقم النشاط'];
+    if(!str(d['رقم الخط / المنطقة'])&&!str(d['الزون / الحي']))errors.push(n+': اكتب الزون أو رقم الخط.');
+    if(str(d['عمل خدمي بدون وزن'])!=='نعم'){
+      if(!str(d['رقم البند']))errors.push(n+': اختر بند BOQ.');
+      if(num(d['الكمية المنفذة'])<=0)errors.push(n+': اكتب الكمية المنفذة.');
+    }
+    if(str(d['جهة التنفيذ'])==='مقاول باطن'&&!str(d['اسم مقاول الباطن']))errors.push(n+': اختر مقاول الباطن.');
+    a.materials.forEach((r,i)=>{if(!str(r.data['اسم الخامة'])||num(r.data['الكمية'])<=0)errors.push(n+' مادة '+(i+1)+': الاسم والكمية مطلوبان.')});
+    a.equipment.forEach((r,i)=>{if(!str(r.data['اسم المعدة'])&&!str(r.data['كود المعدة']))errors.push(n+' معدة '+(i+1)+': اكتب اسم المعدة أو كودها.');if(str(r.data['نوع التشغيل'])==='إيجار يومي'&&num(r.data['السعر اليومي'])<=0)errors.push(n+' معدة '+(i+1)+': اكتب السعر اليومي.')});
+    a.labor.forEach((r,i)=>{if(!str(r.data['الاسم'])&&!str(r.data['الرقم الوظيفي أو كود العمالة']))errors.push(n+' عامل '+(i+1)+': اختر العامل أو اكتب اسمه/كوده.')});
+  });
+  model.obstacles.forEach((r,i)=>{if(!str(r.data['المعوق / الملاحظة']))errors.push('معوق '+(i+1)+': اكتب التفاصيل.')});
+  model.supplies.forEach((r,i)=>{if(!str(r.data['الوصف'])||num(r.data['الكمية الموردة'])<=0)errors.push('توريد '+(i+1)+': الوصف والكمية مطلوبان.')});
+  model.safety.forEach((r,i)=>{if(!str(r.data['أداة السلامة']))errors.push('سلامة '+(i+1)+': اختر أداة السلامة.')});
+  model.diesel.forEach((r,i)=>{if(num(r.data['الكمية (لتر)'])<=0||num(r.data['سعر اللتر'])<=0)errors.push('ديزل '+(i+1)+': الكمية وسعر اللتر مطلوبان.')});
+  model.expenses.forEach((r,i)=>{if(!str(r.data['التصنيف'])||num(r.data['المبلغ'])<=0)errors.push('مصروف '+(i+1)+': التصنيف والمبلغ مطلوبان.')});
+  return errors;
+}
+function idb(){
+  return new Promise((resolve,reject)=>{const req=indexedDB.open('daily-pwa',1);req.onupgradeneeded=()=>req.result.createObjectStore('files');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+}
+async function idbPut(id,file){const db=await idb();return new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(file,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
+async function idbGet(id){const db=await idb();return new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function idbDelete(id){try{const db=await idb();db.transaction('files','readwrite').objectStore('files').delete(id)}catch(e){}}
+async function handlePhotos(ai,files){
+  const a=model.activities[ai],when=document.querySelector(`[data-photo-time="${ai}"]`)?.value||'أثناء العمل';
+  for(const file of files){
+    const id=uid();pendingFiles.set(id,file);try{await idbPut(id,file)}catch(e){console.warn(e)}
+    a.photos.push(newRow('photos',baseData({'التوقيت':when,'رقم الخط / المنطقة':str(a.data['رقم الخط / المنطقة']),'رقم النشاط':str(a.data['رقم النشاط']),'الوصف':'السلامة والمعدات والأعمال','اسم الملف':'pending:'+id})));
+  }
+  saveDraft();render();toast('تم إرفاق '+files.length+' صورة، وستُرفع عند الحفظ على البرنامج');
+}
+async function shrinkImage(file){
+  try{
+    const bmp=await createImageBitmap(file),max=1600,scale=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const canvas=document.createElement('canvas');canvas.width=Math.round(bmp.width*scale);canvas.height=Math.round(bmp.height*scale);
+    canvas.getContext('2d').drawImage(bmp,0,0,canvas.width,canvas.height);
+    return await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.82));
+  }catch(e){return file}
+}
+async function uploadPhoto(row){
+  const path=str(row.data['اسم الملف']);if(!path.startsWith('pending:'))return;
+  const id=path.slice(8);let file=pendingFiles.get(id)||await idbGet(id);
+  if(!file)throw new Error('صورة مرفقة غير موجودة على الموبايل، أعد اختيارها قبل الحفظ.');
+  const blob=await shrinkImage(file),dest=model.project+'/'+model.date+'/'+Date.now()+'-'+id+'.jpg',t=await token();
+  const r=await fetch(BASE+'/storage/v1/object/project-files/'+dest,{method:'POST',headers:{apikey:C.key,Authorization:'Bearer '+t,'Content-Type':'image/jpeg'},body:blob});
+  if(!r.ok)throw new Error('لم تُرفع صورة: '+(await r.text()).slice(0,160));
+  row.data['اسم الملف']=dest;pendingFiles.delete(id);await idbDelete(id);
+}
+async function signedPhotoUrl(path){
+  const j=await api('/storage/v1/object/sign/project-files/'+path,{method:'POST',json:{expiresIn:3600}});
+  const u=j?.signedURL||j?.signedUrl;return u?BASE+'/storage/v1'+(u.startsWith('/')?u:'/'+u):'';
+}
+async function loadPhotoThumbs(){
+  for(const img of document.querySelectorAll('[data-photo-img]')){
+    const path=img.dataset.photoImg;
+    try{
+      if(path.startsWith('pending:')){const id=path.slice(8),file=pendingFiles.get(id)||await idbGet(id);if(file)img.src=URL.createObjectURL(file)}
+      else if(path.includes('/'))img.src=await signedPhotoUrl(path);
+    }catch(e){img.alt='تعذر عرض الصورة'}
+  }
+}
+function allModelRows(){
+  const rows=[];
+  model.activities.forEach(a=>{rows.push(a,...a.materials,...a.equipment,...a.labor,...a.photos)});
+  rows.push(...model.obstacles,...model.supplies,...model.safety,...model.diesel,...model.expenses);
+  return rows;
+}
+function normalizeRows(){
+  const numeric=['رقم النشاط','الكمية المنفذة','الطول المنفذ (م)','طول التصريح (م)','عرض الحفرية (م)','الكمية','السعر','ساعات التشغيل','السعر اليومي','العدد','ساعات عادية','ساعات إضافية','الكمية الموردة','الكمية (لتر)','سعر اللتر','المبلغ'];
+  allModelRows().forEach(r=>{
+    numeric.forEach(k=>{if(r.data[k]!==undefined&&r.data[k]!=='')r.data[k]=num(r.data[k])});
+    if(r.sheet==='expenses'&&str(r.data['التصنيف'])==='ديزل')r.data['المبلغ']=num(r.data['الكمية (لتر)'])*num(r.data['سعر اللتر']);
+  });
+}
+async function saveReport(send=false){
+  if(busy)return;
+  const errors=validate();
+  if(errors.length){render();document.querySelector('[data-panel="review"]').click();toast('في بيانات ناقصة، راجع تبويب الإرسال');return false}
+  if(!navigator.onLine){saveDraft();toast('أنت بدون نت. المسودة محفوظة على الموبايل، احفظها على البرنامج لما الاتصال يرجع');return false}
+  busy=true;$('saveBtn').disabled=true;$('sendBtn').disabled=true;$('sendBtn').textContent='جاري الحفظ...';
+  try{
+    normalizeRows();
+    for(const a of model.activities)for(const p of a.photos)await uploadPhoto(p);
+    const rows=allModelRows(),inserts=rows.filter(r=>!r.id),updates=rows.filter(r=>r.id&&JSON.stringify(r.data)!==r.original);
+    for(const r of inserts){
+      const res=await api('/rest/v1/records?select=id,sheet,version',{method:'POST',headers:{Prefer:'return=representation'},json:[{sheet:r.sheet,data:r.data}]});
+      if(!res?.length)throw new Error('تعذر حفظ أحد سطور اليومية.');
+      r.id=res[0].id;r.version=res[0].version;r.original=JSON.stringify(r.data);
+    }
+    for(const r of updates){
+      const q='/rest/v1/records?id=eq.'+r.id+(r.version!=null?'&version=eq.'+r.version:'')+'&select=id,version';
+      const res=await api(q,{method:'PATCH',headers:{Prefer:'return=representation'},json:{data:r.data}});
+      if(!res?.length)throw new Error('عدّل مستخدم آخر أحد سطور هذه اليومية أو لا تملك صلاحية تعديله. حدّث الصفحة وراجع البيانات قبل الحفظ مرة أخرى.');
+      r.version=res[0].version;r.original=JSON.stringify(r.data);
+    }
+    for(const d of deleted){
+      const res=await api('/rest/v1/records?id=eq.'+d.id+'&select=id',{method:'DELETE',headers:{Prefer:'return=representation'}});
+      if(!res?.length)throw new Error('تعذر حذف أحد السطور، قد تكون الصلاحية غير كافية.');
+    }
+    deleted=[];
+    if(send&&model.date>=approvalFrom()&&reportStatus(model.project,model.date)!=='معتمد'){
+      const statusRows=approvalRows(model.project,model.date),last=statusRows[statusRows.length-1];
+      if(!last||str(last.data['الحالة'])==='مرفوض'){
+        await api('/rest/v1/records',{method:'POST',headers:{Prefer:'return=minimal'},json:[{sheet:'dayApprove',data:{'كود المشروع':model.project,'التاريخ':model.date,'الحالة':'بانتظار الاعتماد','المعتمد':'','وقت الاعتماد':'','ملاحظات':'أُرسل من تطبيق اليومية بواسطة '+(me.name||me.email)}}]});
+      }
+    }
+    clearDraft();
+    await loadData();selectProjectDate(model.project,model.date,false);
+    toast(send?'تم حفظ اليومية وإرسالها لاعتماد مدير المشروع':'تم حفظ اليومية على البرنامج');return true;
+  }catch(e){
+    saveDraft();message('<b>لم يكتمل الحفظ:</b> '+esc(e.message)+'<br>المسودة ما زالت محفوظة على الموبايل.','err');toast('لم يكتمل الحفظ، راجع الرسالة أعلى الصفحة');return false;
+  }finally{busy=false;$('saveBtn').disabled=false;$('sendBtn').disabled=false;$('sendBtn').textContent='حفظ وإرسال للاعتماد'}
+}
+async function approveReport(status){
+  const note=str($('approvalNote')?.value);
+  if(status==='مرفوض'&&!note)return toast('اكتب سبب الرفض أولًا');
+  if(!confirm(status==='معتمد'?'اعتماد تقرير هذا اليوم؟':'رفض تقرير هذا اليوم؟'))return;
+  try{
+    const saved=await saveReport(false);if(!saved)return;
+    await api('/rest/v1/records',{method:'POST',headers:{Prefer:'return=minimal'},json:[{sheet:'dayApprove',data:{'كود المشروع':model.project,'التاريخ':model.date,'الحالة':status,'المعتمد':me.name||me.email,'وقت الاعتماد':new Date().toLocaleString('sv-SE').slice(0,16),'ملاحظات':note}}]});
+    await loadData();selectProjectDate(model.project,model.date,false);toast(status==='معتمد'?'تم اعتماد التقرير':'تم رفض التقرير');
+  }catch(e){toast(e.message)}
+}
+function selectProjectDate(project,date,useDraft=true){
+  deleted=[];
+  const hadDraft=useDraft&&loadDraft(project,date);
+  if(!hadDraft)model=buildModel(project,date);
+  $('projectSelect').value=project;$('dateInput').value=date;
+  localStorage.setItem('daily_pwa_last',JSON.stringify({project,date}));
+  message(hadDraft?'تم استرجاع مسودة محفوظة على هذا الموبايل لهذا المشروع واليوم. راجعها ثم احفظها على البرنامج.':'',hadDraft?'warn':'info');
+  render();
+}
+function fillProjects(preferred){
+  const ps=projects();
+  $('projectSelect').innerHTML=ps.map(p=>`<option value="${esc(p['كود المشروع'])}">${esc(p['كود المشروع'])} — ${esc(p['اسم المشروع'])}</option>`).join('');
+  return ps.some(p=>str(p['كود المشروع'])===preferred)?preferred:str(ps[0]?.['كود المشروع']);
+}
+async function startApp(offline=false){
+  $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');
+  let last={};try{last=JSON.parse(localStorage.getItem('daily_pwa_last')||'{}')}catch(e){}
+  const project=fillProjects(last.project);
+  if(!project){message('لا توجد مشاريع مسموحة لهذا الحساب.','err');return}
+  const date=last.date&&last.date<=todayLocal()?last.date:addDays(todayLocal(),-1);
+  $('dateInput').max=todayLocal();
+  selectProjectDate(project,date,true);
+  if(offline)message('أنت تعمل بدون اتصال من آخر نسخة محفوظة على الموبايل. أي تعديل سيبقى مسودة حتى عودة النت والحفظ على البرنامج.','warn');
+}
+async function boot(){
+  loadSess();updateNet();
+  if(!BASE||!C.key){$('loginView').classList.remove('hidden');$('loginError').textContent='إعدادات الاتصال غير موجودة.';$('loginError').classList.remove('hidden');return}
+  if(!sess){$('loginView').classList.remove('hidden');return}
+  $('appView').classList.remove('hidden');$('content').innerHTML='<div class="spinner"></div><p class="muted" style="text-align:center">جاري تحميل المشاريع واليومية...</p>';
+  try{await loadData();await startApp(false)}
+  catch(e){
+    if(loadSnapshot()&&me){await startApp(true);return}
+    $('appView').classList.add('hidden');$('loginView').classList.remove('hidden');
+    $('loginError').textContent=e.message;$('loginError').classList.remove('hidden');
+  }
+}
+function updateNet(){
+  const online=navigator.onLine;
+  $('netStatus').textContent=online?'متصل':'بدون نت — المسودة على الموبايل';
+}
+$('loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('loginBtn').disabled=true;$('loginBtn').textContent='جاري الدخول...';$('loginError').classList.add('hidden');
+  try{
+    saveSess(await authCall('password',{email:$('loginEmail').value.trim(),password:$('loginPassword').value}));
+    await loadData();await startApp(false);
+  }catch(err){
+    $('loginError').textContent=/invalid/i.test(err.message)?'البريد الإلكتروني أو كلمة المرور غير صحيحة.':err.message;
+    $('loginError').classList.remove('hidden');
+  }finally{$('loginBtn').disabled=false;$('loginBtn').textContent='دخول'}
+});
+$('forgotBtn').onclick=async()=>{
+  const email=$('loginEmail').value.trim();if(!email)return toast('اكتب البريد الإلكتروني أولًا');
+  try{
+    const r=await fetch(BASE+'/auth/v1/recover',{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify({email})});
+    if(!r.ok)throw new Error('تعذر إرسال رسالة الاستعادة');
+    toast('لو البريد مسجل، هتوصلك رسالة لاستعادة كلمة المرور');
+  }catch(e){toast(e.message)}
+};
+$('logoutBtn').onclick=()=>{if(model)saveDraft();saveSess(null);location.reload()};
+$('projectSelect').onchange=e=>{if(model)saveDraft();selectProjectDate(e.target.value,$('dateInput').value,true)};
+$('dateInput').onchange=e=>{if(model)saveDraft();selectProjectDate($('projectSelect').value,e.target.value,true)};
+$('saveBtn').onclick=()=>saveReport(false);
+$('sendBtn').onclick=()=>saveReport(true);
+window.addEventListener('online',()=>{updateNet();toast('رجع الاتصال. اضغط حفظ على البرنامج لمزامنة المسودة')});
+window.addEventListener('offline',updateNet);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').classList.remove('hidden')});
+$('installBtn').onclick=async()=>{
+  if(!deferredInstall)return toast('من قائمة المتصفح اختر: تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية');
+  deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('installBtn').classList.add('hidden');
+};
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('daily-sw.js').catch(console.warn));
+boot();
+</script>
+</body>
+</html>
