@@ -2756,8 +2756,8 @@ async function openFile(file, handle) {
   try {
     await xlReady; if (!XL) throw new Error('lib');
     const buf0 = await file.arrayBuffer(); const mon = await readMonthly(XL, buf0); let state, monInfo = null;
-    if (mon) { if (!ST || !ST.employees || !ST.employees.length) { toast('حمّل قاعدة الرواتب الحالية الأول، وبعدها ارفع الكشف الشهري عشان يتحدث عليها'); return; }
-      const R = monthlyToState(ST, mon); state = R.state; monInfo = R.stats; }
+    if (mon) { const base = ST && ST.employees && ST.employees.length ? ST : emptyState(); // أول كشف شهري على موقع فاضي: الموظفين بيتعملوا منه
+      const R = monthlyToState(base, mon); state = R.state; monInfo = R.stats; }
     else { const r0 = await readBook(buf0); state = r0.state; if (r0.notesRemoved) toast('الملف كان فيه ملاحظات على بعض الخلايا من برنامج تاني، فقرأته من غير الملاحظات. البيانات كاملة.'); }
     if (!state.employees.length) { toast('الملف ده مافيهوش ورقة «الموظفين» ببيانات'); return; }
     const idErr = idProblems(state); if (idErr) { bookReject(file.name, idErr); return; }
@@ -2867,7 +2867,7 @@ function vWelcome() {
   if (cloudState === 'approver') return vApprover();
   if (cloudState === 'denied') return '<h2>نظام الرواتب</h2><p class="msg err">ملف الرواتب الكامل متاح لمدير النظام والموارد البشرية بس.</p><p>' + home + '</p>';
   if (cloudState === 'error') return '<h2>نظام الرواتب</h2><p class="msg err">' + esc(cloudErr) + '</p><p><button class="btn pri" data-act="reopen">إعادة المحاولة</button> ' + home + '</p>';
-  if (cloudState === 'nofile') return '<h2>نظام الرواتب على الموقع</h2><p class="sub">لسه مافيش ملف رواتب على الموقع.</p><div class="welcome"><div class="card"><h3>رفع ملف قاعدة بيانات الرواتب</h3><p>نفس ملف «قاعدة بيانات الرواتب الرئيسية» بكل أوراقه. هيتحفظ في مخزن خاص للموارد البشرية ومدير النظام.</p><label class="btn pri" for="fIn" tabindex="0">اختيار الملف</label></div></div><p>' + home + '</p>';
+  if (cloudState === 'nofile') return '<h2>نظام الرواتب على الموقع</h2><p class="sub">لسه مافيش ملف رواتب على الموقع.</p><div class="welcome"><div class="card"><h3>رفع ملف الرواتب</h3><p>ملف «قاعدة بيانات الرواتب الرئيسية» بكل أوراقه، أو كشف رواتب الشركة الشهري (ورقة «رواتب»). الكشوف الشهرية تترفع شهر بشهر بالترتيب، وكل شهر يتحسب ويتبعت للاعتماد. هيتحفظ في مخزن خاص للموارد البشرية ومدير النظام.</p><label class="btn pri" for="fIn" tabindex="0">اختيار الملف</label></div></div><p>' + home + '</p>';
   return vWelcome0();
 }
 // ---------- ملخص مدير المشروع وحالة الشهور وجداول التكلفة ----------
