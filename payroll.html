@@ -1591,6 +1591,26 @@ async function getXL() {
   }
   throw new Error('تعذر تحميل مكتبة Excel');
 }
+// ملفات Excel فيها «ملاحظات» على الخلايا محفوظة من برنامج تاني (WPS أو Google أو مكتبات بايثون) بتوقف مكتبة القراءة بخطأ comments.
+// الحل: نشيل الملاحظات بس من نسخة الملف في الذاكرة (البيانات زي ما هي) ونقرأه تاني. الملف الأصلي على جهازك ما بيتغيرش.
+async function getZip() { if (window.JSZip) return window.JSZip; for (const u of ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js']) { try { await loadScript(u); if (window.JSZip) return window.JSZip; } catch (e) { /* التالي */ } } throw new Error('تعذر تحميل مكتبة فك الملف'); }
+async function stripNotes(buf, Z) {
+  Z = Z || await getZip(); const z = await Z.loadAsync(buf); let n = 0;
+  for (const name of Object.keys(z.files)) {
+    if (/^xl\/(comments|threadedComments|persons)/i.test(name) || /^xl\/drawings\/.*\.vml$/i.test(name) || /^xl\/comments\d*\.xml$/i.test(name)) { z.remove(name); n++; continue; }
+    if (/^xl\/worksheets\/_rels\/.*\.rels$/i.test(name)) { const x = await z.file(name).async('string'); const y = x.replace(/<Relationship\b[^>]*Type="[^"]*\/(comments|vmlDrawing|threadedComment)"[^>]*\/>/gi, ''); if (y !== x) z.file(name, y); }
+    else if (/^xl\/worksheets\/[^/]+\.xml$/i.test(name)) { const x = await z.file(name).async('string'); const y = x.replace(/<legacyDrawing\b[^>]*\/>/gi, ''); if (y !== x) z.file(name, y); }
+  }
+  return { buf: await z.generateAsync({ type: 'arraybuffer' }), removed: n };
+}
+async function readBook(buf) {
+  try { return await PR.readWorkbook(XL, buf); }
+  catch (e) {
+    if (!/comments|vml|legacyDrawing|note/i.test(String(e && e.message))) throw e;
+    let fixed; try { fixed = await stripNotes(buf); } catch (z) { throw new Error('الملف فيه ملاحظات على بعض الخلايا والبرنامج ما قدرش يقرأها. افتح الملف في Excel واحذف الملاحظات (مراجعة ← حذف كل الملاحظات) ثم احفظه وارفعه تاني.'); }
+    const r = await PR.readWorkbook(XL, fixed.buf); r.notesRemoved = true; return r;
+  }
+}
 const xlReady = getXL().then((x) => { XL = x; }).catch(() => toast('تعذر تحميل مكتبة Excel. تأكد من الاتصال بالإنترنت ثم أعد فتح الصفحة.'));
 
 // ---------- الحالة والحفظ ----------
@@ -1619,7 +1639,8 @@ async function openFile0(file, handle) {
   try {
     await xlReady; if (!XL) throw new Error('lib');
     const buf = await file.arrayBuffer();
-    const { state, found, link } = await PR.readWorkbook(XL, buf);
+    const { state, found, link, notesRemoved } = await readBook(buf);
+    if (notesRemoved) setTimeout(() => toast('الملف كان فيه ملاحظات على بعض الخلايا من برنامج تاني، فقرأته من غير الملاحظات. البيانات كاملة.'), 300);
     if (!state.employees.length && !found.length) { toast('لم أجد أوراق النظام أو بيانات موظفين في هذا الملف'); return; }
     const isDb = found.includes(S_.employees.sheet), old = isDb && state._fileVersion < PR.SCHEMA_VERSION;
     if (old) PR.migrateState(state, meta({ note: 'تم في البرنامج عند فتح ' + file.name + '، والملف الأصلي لم يتغير' }));
@@ -1933,7 +1954,7 @@ function movTemplateWorkbook(rows) { return PR.buildMovementTemplate(XL, rows); 
 async function importMovements(file) {
   await xlReady; if (!XL) return;
   let parsed;
-  try { const wb = new XL.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  try { const wb = new XL.Workbook(); { const b0 = await file.arrayBuffer(); try { await wb.xlsx.load(b0); } catch (e) { if (!/comments|vml/i.test(String(e && e.message))) throw e; await wb.xlsx.load((await stripNotes(b0)).buf); } }
     for (const ws of wb.worksheets) { const m = []; ws.eachRow({ includeEmpty: true }, (row, n) => { m[n - 1] = row.values.slice(1); }); for (let i = 0; i < m.length; i++) if (!m[i]) m[i] = []; const p = PR.parseMovementSheet(m); if (!p.error) { parsed = p; break; } if (!parsed) parsed = p; }
   } catch (e) { toast('تعذر قراءة الملف: ' + (e.message || e)); return; }
   if (!parsed || parsed.error) { toast(parsed ? parsed.error : 'الملف فارغ'); return; }
@@ -2655,23 +2676,124 @@ async function writeHandle(h, quiet) {
 function persist() { if (CLOUD_ON) { try { localStorage.removeItem(LS); } catch (e) { /* */ } return; } persist0(); } // البيانات الحساسة ما تتخزنش في المتصفح
 function pickOpen() { if (CLOUD_ON) { $('#fIn').click(); return; } return pickOpen0(); }
 function reopenLast() { if (CLOUD_ON) { cloudOpen(); return; } return reopenLast0(); }
+// كشف رواتب الشركة الشهري (ورقة «رواتب» بعمود تسلسل ... صافي المستحق): يتحول هنا في المتصفح لتحديث على قاعدة الرواتب الحالية.
+// المطابقة برقم الإقامة، ولو فاضي بالاسم. الجديد يتضاف، اللي مش في الكشف وموجود في ورقة الخروج النهائي يتعلم «منتهي»، والباقي شهر بدون راتب للمراجعة.
+const MCOL = { no: 1, job: 2, iq: 3, name: 4, city: 5, site: 6, company: 7, pay: 8, days: 9, nat: 10, otH: 11, basic: 12, housing: 13, transport: 14, phone: 15, fuel: 16, bonus17: 17, other: 18, extra: 21, otA: 22, pen: 25, gosi: 26, adv: 27, diff: 28, net: 30, notes: 31 };
+const cv = (c) => { if (c == null) return ''; if (typeof c === 'object') { if (c instanceof Date) return c; if (c.result !== undefined) return c.result; if (c.richText) return c.richText.map((x) => x.text).join(''); if (c.text !== undefined) return c.text; return ''; } return c; };
+const tx = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+const nmA = (x) => tx(x).replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+function sheetMatrix(ws) { const m = []; ws.eachRow({ includeEmpty: true }, (row, n) => { m[n - 1] = (row.values || []).slice(1).map(cv); }); for (let i = 0; i < m.length; i++) if (!m[i]) m[i] = []; return m; }
+async function readMonthly(XLib, buf) {
+  const wb = new XLib.Workbook(); try { await wb.xlsx.load(buf); } catch (e) { if (!/comments|vml/i.test(String(e && e.message))) throw e; await wb.xlsx.load((await stripNotes(buf)).buf); }
+  let ws = null, M = null, hi = -1;
+  for (const w of wb.worksheets) { const m = sheetMatrix(w); const i = m.findIndex((r) => tx(r[0]) === 'تسلسل' && r.some((c) => tx(c) === 'صافي المستحق')); if (i >= 0) { ws = w; M = m; hi = i; break; } }
+  if (!ws) return null;
+  const H = M[hi].map(tx); const need = [[MCOL.no, 'الرقم الوظيفي'], [MCOL.iq, 'رقم الإقامة'], [MCOL.name, 'الإسم'], [MCOL.basic, 'الراتب الأساسي'], [MCOL.net, 'صافي المستحق']];
+  const bad = need.filter(([i, h]) => !H[i] || !(H[i].includes(h) || (h === 'الإسم' && /الاسم|الإسم/.test(H[i]))));
+  if (bad.length) throw new Error('كشف الرواتب الشهري بترتيب أعمدة مختلف عن المعتاد: ' + bad.map((b) => '«' + b[1] + '»').join('، ') + ' مش في مكانها. استخدم نفس شكل كشف الشهر السابق.');
+  let ym = ''; for (let i = 0; i < hi && !ym; i++) for (const c of M[i]) { const s = tx(c instanceof Date ? '' : c); const m = s.match(/^(\d{1,2})[-/](\d{4})$/); if (m) { ym = m[2] + '-' + String(+m[1]).padStart(2, '0'); break; } }
+  if (!ym) { ym = (prompt('شهر الكشف (مثال 2026-12):') || '').trim(); if (!/^\d{4}-\d{2}$/.test(ym)) throw new Error('لازم تحدد شهر الكشف'); }
+  const rows = M.slice(hi + 2).filter((r) => r.length > 20 && tx(r[MCOL.no]) && tx(r[MCOL.name]) && !/اجمالي|إجمالي/.test(tx(r[0]) + tx(r[MCOL.name])));
+  const other = {}; wb.worksheets.filter((w) => w !== ws).forEach((w) => { other[w.name] = sheetMatrix(w).map((r) => r.map((c) => tx(c instanceof Date ? '' : c)).join(' ')).join('\n'); });
+  return { ym, rows, other, sheet: ws.name };
+}
+function monthlyToState(base, mon) {
+  const st = JSON.parse(JSON.stringify(base)); PR.ensureArrays(st); const ym = mon.ym, at = PR.stamp(), by = who(), EFF = ym + '-01';
+  const E = st.employees, byId = {}, byIq = {}, byName = {}; E.forEach((e) => { byId[String(e.id)] = e; if (tx(e.idNo)) byIq[tx(e.idNo)] = e; const k = nmA(e.name); if (!byName[k]) byName[k] = e; });
+  const iqCount = {}; mon.rows.forEach((r) => { const q = tx(r[MCOL.iq]); if (q) iqCount[q] = (iqCount[q] || 0) + 1; });
+  let nb = 0; E.forEach((e) => { const m = String(e.id).match(/^B(\d+)$/); if (m) nb = Math.max(nb, +m[1]); });
+  const n = PR.num, seen = new Set(), fileRow = {}, stats = { matched: 0, added: 0, exits: 0, unpaid: 0, unmapped: new Set() };
+  mon.rows.forEach((r) => {
+    const iq = tx(r[MCOL.iq]); let e = (iq && (byIq[iq] || byId[iq])) || (!iq ? byName[nmA(r[MCOL.name])] : null);
+    if (e && iq && iqCount[iq] > 1 && nmA(e.name) !== nmA(r[MCOL.name])) e = null;
+    const p = PR.findProject(st.projects, tx(r[MCOL.site])); if (!p && tx(r[MCOL.site])) stats.unmapped.add(tx(r[MCOL.site]));
+    const upd = { basic: n(r[MCOL.basic]), housing: n(r[MCOL.housing]), transport: n(r[MCOL.transport]), phone: n(r[MCOL.phone]), fuel: n(r[MCOL.fuel]), other: n(r[MCOL.other]) };
+    const pay = /كاش|نقد/.test(r[MCOL.pay]) ? 'نقدي' : /بنك/.test(r[MCOL.pay]) ? 'تحويل بنكي' : tx(r[MCOL.pay]);
+    if (e) { stats.matched++; const old = Object.assign({}, e); Object.assign(e, upd, { project: p ? p.code : e.project, job: tx(r[MCOL.job]) || e.job, city: tx(r[MCOL.city]) || e.city, company: tx(r[MCOL.company]) || e.company, pay: pay || e.pay, status: 'على رأس العمل', end: e.status === 'منتهي' ? '' : e.end });
+      PR.recordEmployeeChange(st, old, e, { by, at, effective: EFF, reason: 'تحديث من كشف رواتب ' + ym }); }
+    else { const id = iq && iqCount[iq] === 1 && !byId[iq] && !byIq[iq] ? iq : 'B' + String(++nb).padStart(3, '0'); const nat = tx(r[MCOL.nat]); const saudi = nat === 'سعودي'; const company = tx(r[MCOL.company]);
+      e = { id, fileNo: tx(r[MCOL.no]), name: tx(r[MCOL.name]), nationality: nat === '0' ? '' : nat, saudi: saudi ? 'نعم' : 'لا', idNo: iq, job: tx(r[MCOL.job]), project: p ? p.code : '', city: tx(r[MCOL.city]), company, hire: '', contract: '', gosiSys: (!saudi && /عمالة خارجية|منزلية/.test(company)) || (saudi && n(r[MCOL.gosi]) === 0) ? 'غير مسجل' : '', ...upd, bank: '', iban: '', pay, status: 'على رأس العمل', end: '', notes: 'أضيف من كشف رواتب ' + ym + ': تاريخ التعيين ونظام التأمينات يحتاجان استكمال' + (iq ? '' : '، بدون رقم إقامة في الكشف') };
+      E.push(e); byId[id] = e; stats.added++; PR.recordEmployeeChange(st, null, e, { by, at, effective: EFF }); }
+    seen.add(String(e.id)); fileRow[String(e.id)] = r;
+  });
+  const exitTxt = Object.keys(mon.other).filter((k) => /خروج/.test(k)).map((k) => mon.other[k]).join('\n'), leaveTxt = Object.keys(mon.other).filter((k) => /اجاز|أجاز|إجاز/.test(k)).map((k) => mon.other[k]).join('\n');
+  const inT = (e, t) => [tx(e.idNo), String(e.id)].some((i) => i && i.length > 3 && t.includes(i)) || (nmA(e.name).length > 5 && nmA(t).includes(nmA(e.name)));
+  const prevEnd = PR.monthEnd(PR.prevMonth(ym));
+  E.filter((e) => !seen.has(String(e.id)) && e.status !== 'منتهي' && PR.employedDays(e, ym) > 0).forEach((e) => { const old = Object.assign({}, e);
+    if (inT(e, exitTxt)) { e.status = 'منتهي'; e.end = prevEnd; e.notes = tx((e.notes || '') + ' · غير موجود في كشف ' + ym + ' وموجود في ورقة الخروج النهائي: آخر يوم عمل افتراضي ' + prevEnd + '، راجعه'); stats.exits++;
+      st.exits.push({ id: e.id, name: e.name, project: e.project, type: 'خروج نهائي', lastDay: prevEnd, status: 'تحت الإجراء', notes: 'من ورقة الخروج النهائي في كشف ' + ym + '. راجع آخر يوم عمل ونوع الخروج' });
+      PR.recordEmployeeChange(st, old, e, { by, at, effective: prevEnd, reason: 'غير موجود في كشف ' + ym }); }
+    else { stats.unpaid++; st.movements = st.movements.filter((m) => !(m.month === ym && String(m.id) === String(e.id))); st.movements.push({ month: ym, id: e.id, unpaid: 30, notes: 'غير موجود في كشف ' + ym + (inT(e, leaveTxt) ? ' (في ورقة الإجازات)' : '') + ': شهر بدون راتب، راجعه' }); } });
+  st.movements = st.movements.filter((m) => !(m.month === ym && fileRow[String(m.id)]));
+  E.filter((e) => fileRow[String(e.id)]).forEach((e) => { const r = fileRow[String(e.id)]; const days = tx(r[MCOL.days]) === '' ? 30 : n(r[MCOL.days]);
+    const em = PR.employedDays(e, ym), sys = em >= PR.daysInMonth(ym) ? 30 : em; const absent = Math.max(0, PR.r2(sys - days)), extra = Math.max(0, PR.r2(days - sys));
+    st.movements.push({ month: ym, id: e.id, absent: absent || '', extraDays: extra || '', unpaid: '', otHours: n(r[MCOL.otH]) || '', otManual: n(r[MCOL.otA]) ? PR.r2(n(r[MCOL.otA])) : '', bonus: n(r[MCOL.extra]) ? PR.r2(n(r[MCOL.extra])) : '',
+      otherDed: (n(r[MCOL.pen]) + n(r[MCOL.diff])) ? PR.r2(n(r[MCOL.pen]) + n(r[MCOL.diff])) : '', advOverride: n(r[MCOL.adv]) ? PR.r2(n(r[MCOL.adv])) : '', notes: ('أيام العمل في الكشف ' + days + (tx(r[MCOL.notes]) ? ' | ' + tx(r[MCOL.notes]) : '')).slice(0, 400) }); });
+  st.audit.push({ at, by, action: 'تحديث من كشف شهري', sheet: 'كل الأوراق', key: '', field: '', oldVal: '', newVal: '', note: 'كشف ' + ym + ' (ورقة ' + mon.sheet + '): ' + stats.matched + ' موجود، ' + stats.added + ' جديد، ' + stats.exits + ' خروج نهائي، ' + stats.unpaid + ' شهر بدون راتب' });
+  const fileNet = mon.rows.reduce((s, r) => s + n(r[MCOL.net]), 0), sysNet = PR.runPayroll(st, ym).reduce((s, x) => s + n(x.net), 0);
+  return { state: st, stats: Object.assign(stats, { unmapped: [...stats.unmapped], ym, fileNet: PR.r2(fileNet), sysNet: PR.r2(sysNet) }) };
+}
 // فتح ملف من الجهاز وهو شغال على الموقع = «رفع ملف كتحديث»: مراجعة الفروق قبل ما يحل محل ملف الموقع
 async function openFile(file, handle) {
   if (!CLOUD_ON || handle === CH) return openFile0(file, handle);
   if (cloudState === 'denied' || cloudState === 'nologin') { toast('غير مسموح لك بتحديث ملف الرواتب'); return; }
   try {
     await xlReady; if (!XL) throw new Error('lib');
-    const { state } = await PR.readWorkbook(XL, await file.arrayBuffer());
+    const buf0 = await file.arrayBuffer(); const mon = await readMonthly(XL, buf0); let state, monInfo = null;
+    if (mon) { if (!ST || !ST.employees || !ST.employees.length) { toast('حمّل قاعدة الرواتب الحالية الأول، وبعدها ارفع الكشف الشهري عشان يتحدث عليها'); return; }
+      const R = monthlyToState(ST, mon); state = R.state; monInfo = R.stats; }
+    else { const r0 = await readBook(buf0); state = r0.state; if (r0.notesRemoved) toast('الملف كان فيه ملاحظات على بعض الخلايا من برنامج تاني، فقرأته من غير الملاحظات. البيانات كاملة.'); }
     if (!state.employees.length) { toast('الملف ده مافيهوش ورقة «الموظفين» ببيانات'); return; }
+    const idErr = idProblems(state); if (idErr) { bookReject(file.name, idErr); return; }
     if (state._fileVersion < PR.SCHEMA_VERSION) PR.migrateState(state, meta({ note: 'ترحيل عند الرفع على الموقع من ' + file.name }));
+    let RV = [], hires = 0; if (!mon) { hires = fixHires(state); RV = runReview(state); }
     const D = bookDiff(ST, state);
-    if (!(await bookConfirm(file.name, D))) return;
+    if (!(await bookConfirm(file.name, D, monInfo, RV, hires))) return;
+    if (RV.length) applyRunReview(state, RV);
     PR.ensureArrays(state); state.audit.push({ at: PR.stamp(), by: who(), action: 'رفع ملف كتحديث', sheet: 'كل الأوراق', key: '', field: '', oldVal: ST ? ST.employees.length + ' موظف' : '', newVal: state.employees.length + ' موظف', note: 'من ملف ' + file.name });
     fh = CH; CH.force = true; dirty = true; setState(state, ST ? fileName : 'قاعدة_بيانات_الرواتب_الرئيسية.xlsx'); cloudState = 'ready';
     if (await writeHandle(CH, false)) toast('تم تحديث ملف الرواتب على الموقع من ' + file.name + ' (والنسخة السابقة محفوظة)');
   } catch (e) { toast('تعذر قراءة الملف: ' + (e.message || e)); }
 }
 const SALK = ['basic', 'housing', 'transport', 'phone', 'fuel', 'other'];
+// الرقم الوظيفي هو مفتاح كل الأوراق: ملف فيه رقم فاضي أو متكرر ما يحلش محل ملف الموقع
+function idProblems(st) {
+  const ids = (st.employees || []).map((e) => String(e.id == null ? '' : e.id).trim()), empty = ids.filter((x) => !x).length, c = {};
+  ids.filter((x) => x).forEach((x) => { c[x] = (c[x] || 0) + 1; });
+  const dupIds = Object.keys(c).filter((k) => c[k] > 1), dupRows = dupIds.reduce((s, k) => s + c[k], 0);
+  if (!empty && !dupIds.length) return null;
+  return { empty, dupIds: dupIds.length, dupRows, total: ids.length, distinct: Object.keys(c).length, top: dupIds.sort((x, y) => c[y] - c[x]).slice(0, 5).map((k) => ({ id: k, n: c[k], name: ((st.employees || []).find((e) => String(e.id).trim() === k) || {}).name || '' })) };
+}
+function bookReject(name, P) {
+  const o = document.createElement('div'); o.className = 'pcc-modal';
+  o.innerHTML = '<div class="pcc-box"><h3>الملف ده مش هيتحفظ على الموقع</h3><p class="sub">' + esc(name) + '</p>' +
+    '<p class="msg err">عمود «الرقم الوظيفي» في ورقة «الموظفين» لازم يكون فيه رقم مختلف لكل موظف.' + (P.dupIds ? ' فيه ' + P.dupIds + ' رقم متكرر على ' + P.dupRows + ' صف.' : '') + (P.empty ? ' فيه ' + P.empty + ' موظف من غير رقم.' : '') + '</p>' +
+    (P.top.length ? '<h4>أكتر الأرقام تكراراً</h4><ul>' + P.top.map((t) => '<li>' + esc(t.id) + ' مكرر ' + t.n + ' مرات (أول اسم: ' + esc(t.name || '—') + ')</li>').join('') + '</ul>' : '') +
+    '<p>صحح الأرقام في الملف وارفعه تاني. ملف الموقع الحالي ما اتغيرش.</p><p><button class="btn pri" data-ok>تمام</button></p></div>';
+  document.body.appendChild(o); o.querySelector('[data-ok]').onclick = () => o.remove();
+}
+// موظف من غير تاريخ تعيين، وأول حركة أو مسير له في شهر متأخر: تاريخ تعيين افتراضي أول الشهر ده عشان ما يتحسبش في الشهور اللي قبله
+function fixHires(st) {
+  const ms = [...new Set((st.movements || []).map((m) => m.month).filter(Boolean))].sort(); if (ms.length < 2) return 0;
+  let n = 0;
+  (st.employees || []).forEach((e) => { if (e.hire) return; const f = (st.movements || []).concat(PR.activeRuns(st.runs)).filter((m) => String(m.id) === String(e.id) && m.month).map((m) => m.month).sort()[0];
+    if (f && f > ms[0]) { e.hire = f + '-01'; e.notes = tx((e.notes || '') + ' · تاريخ تعيين افتراضي ' + e.hire + ' (أول شهر له حركة)، راجعه'); n++; } });
+  return n;
+}
+// مراجعة المسيرات الجاهزة في الملف: البرنامج يعيد حساب كل شهر من الحركات ويقارن
+function runReview(st) {
+  const n = PR.num, out = [], months = [...new Set(PR.activeRuns(st.runs).map((r) => r.month).filter(Boolean))].sort();
+  months.forEach((ym) => { const f = PR.activeRuns(st.runs).filter((r) => r.month === ym), cm = {}; PR.runPayroll(st, ym).forEach((r) => { cm[String(r.id)] = r; });
+    let diff = 0, dNet = 0, dCost = 0; const sa = f.filter((r) => /نعم/.test(r.saudi)).length, er = f.reduce((s, r) => s + n(r.gosiEr), 0);
+    f.forEach((r) => { const c = cm[String(r.id)]; if (!c) { diff++; return; } const a1 = PR.r2(n(c.net) - n(r.net)), a2 = PR.r2(n(c.cost) - n(r.cost)); if (Math.abs(a1) > 0.5 || Math.abs(a2) > 0.5 || Math.abs(n(c.gross) - n(r.gross)) > 0.5) diff++; dNet += a1; dCost += a2; });
+    const erZero = sa > 0 && er === 0;
+    out.push({ ym, rows: f.length, fileNet: PR.r2(f.reduce((s, r) => s + n(r.net), 0)), dNet: PR.r2(dNet), dCost: PR.r2(dCost), diff, erZero, pick: diff || erZero ? 'calc' : 'keep' }); });
+  return out;
+}
+function applyRunReview(st, RV) {
+  RV.filter((x) => x.pick === 'calc').forEach((x) => { let k = 0; (st.runs || []).forEach((r) => { if (r.month === x.ym && PR.isActiveRun(r)) { r.runState = 'ملغاة: يتحسب من حركات الشهر'; k++; } });
+    st.audit.push({ at: PR.stamp(), by: who(), action: 'إلغاء مسير جاهز من الملف', sheet: PR.SCHEMA.runs.sheet, key: x.ym, field: 'حالة النسخة', oldVal: k + ' صف', newVal: 'يتحسب من الحركات', note: 'فرق الصافي ' + x.dNet + '، فرق التكلفة ' + x.dCost + (x.erZero ? '، تأمينات المنشأة كانت صفر' : '') + '. المسير القديم محفوظ في الملف كنسخة ملغاة' }); });
+}
 function bookDiff(A, B) {
   const ea = {}, eb = {}; ((A && A.employees) || []).forEach((e) => { ea[String(e.id)] = e; }); (B.employees || []).forEach((e) => { eb[String(e.id)] = e; });
   const tot = (e) => SALK.reduce((s, k) => s + PR.num(e[k]), 0);
@@ -2680,17 +2802,25 @@ function bookDiff(A, B) {
   const runsA = new Set(((A && A.runs) || []).map((r) => r.month)), runsB = new Set((B.runs || []).map((r) => r.month));
   return { add, rem, sal, proj, ea, eb, nA: Object.keys(ea).length, nB: Object.keys(eb).length, lostRuns: [...runsA].filter((m) => !runsB.has(m)).sort(), first: !A };
 }
-function bookConfirm(name, D) {
+function bookConfirm(name, D, M, RV, hires) {
   return new Promise((res) => {
     const nm = (k) => esc((D.eb[k] || D.ea[k] || {}).name || '—'), li = (a) => a.slice(0, 10).map((k) => '<li>' + nm(k) + '</li>').join('') + (a.length > 10 ? '<li>و' + (a.length - 10) + ' غيرهم</li>' : '');
     const o = document.createElement('div'); o.className = 'pcc-modal';
     o.innerHTML = '<div class="pcc-box"><h3>' + (D.first ? 'رفع ملف الرواتب على الموقع لأول مرة' : 'مراجعة الملف قبل ما يحل محل ملف الموقع') + '</h3><p class="sub">' + esc(name) + '</p>' +
       '<p>الموظفون: ' + D.nA + ' ← <b>' + D.nB + '</b> · جدد ' + D.add.length + ' · غير موجودين في الملف ' + D.rem.length + ' · تغير الراتب ' + D.sal.length + ' · تغير المشروع ' + D.proj.length + '</p>' +
+      (M ? '<p class="msg">كشف رواتب شهر ' + esc(M.ym) + ': ' + M.matched + ' موظف موجود اتحدث راتبه ومشروعه، ' + M.added + ' جديد اتضاف، ' + M.exits + ' في ورقة الخروج النهائي اتعلموا «منتهي»، ' + M.unpaid + ' مش في الكشف اتسجل لهم شهر بدون راتب للمراجعة.</p>' +
+        '<p>صافي الكشف ' + PR.r2(M.fileNet).toLocaleString('en-US') + ' · صافي البرنامج بعد التحديث ' + PR.r2(M.sysNet).toLocaleString('en-US') + '</p>' +
+        (M.added ? '<p class="msg err">الموظفين الجدد محتاجين تاريخ التعيين والبنك والآيبان من الموارد البشرية.</p>' : '') +
+        (M.unmapped.length ? '<p class="msg err">مواقع في الكشف مش مربوطة بكود مشروع: ' + esc(M.unmapped.join('، ')) + '</p>' : '') : '') +
+      (RV && RV.length ? '<h4>المسيرات المعتمدة اللي في الملف</h4><p class="sub">البرنامج أعاد حساب كل شهر من الحركات وقارنه بالملف.</p><table class="pcc-rv"><tr><th>الشهر</th><th>موظفين</th><th>صافي الملف</th><th>فرق الصافي لو اتحسب</th><th>فرق التكلفة</th><th>صفوف مختلفة</th><th>الاختيار</th></tr>' +
+        RV.map((x, i) => '<tr><td>' + esc(x.ym) + '</td><td>' + x.rows + '</td><td>' + x.fileNet.toLocaleString('en-US') + '</td><td>' + x.dNet.toLocaleString('en-US') + '</td><td>' + x.dCost.toLocaleString('en-US') + (x.erZero ? ' (تأمينات المنشأة صفر في الملف)' : '') + '</td><td>' + x.diff + '</td><td><select data-rv="' + i + '"><option value="keep"' + (x.pick === 'keep' ? ' selected' : '') + '>اعتمده زي ما هو في الملف</option><option value="calc"' + (x.pick === 'calc' ? ' selected' : '') + '>يتحسب من الحركات ويتعتمد من الصفحة</option></select></td></tr>').join('') + '</table>' +
+        '<p class="sub">«يتحسب من الحركات»: المسير اللي في الملف بيتحفظ كنسخة ملغاة جنب الجديد، والشهر يظهر مسودة لحد ما الموارد البشرية تعتمده.</p>' : '') +
+      (hires ? '<p class="msg err">' + hires + ' موظف من غير تاريخ تعيين ومالهمش مسير قبل كده: اتحط لهم أول الشهر اللي ليهم فيه حركة كتاريخ تعيين افتراضي عشان ما يتحسبوش في الشهور اللي قبله. راجعهم.</p>' : '') +
       (D.lostRuns.length ? '<p class="msg err">الملف ده مافيهوش مسيرات معتمدة لشهور موجودة على الموقع: ' + esc(D.lostRuns.join('، ')) + '</p>' : '') +
       (D.add.length ? '<h4>جدد</h4><ul>' + li(D.add) + '</ul>' : '') + (D.rem.length ? '<h4>هيتشالوا من الموقع</h4><ul>' + li(D.rem) + '</ul>' : '') + (D.sal.length ? '<h4>تغير الراتب</h4><ul>' + li(D.sal) + '</ul>' : '') +
       '<p class="msg">' + (D.first ? 'الملف هيتحفظ في مخزن خاص، يفتحه مدير النظام والموارد البشرية بس.' : 'قبل الاستبدال بتتحفظ نسخة من ملف الموقع الحالي في السجل.') + '</p>' +
       '<p><button class="btn pri" data-ok>حفظ على الموقع</button> <button class="btn" data-no>إلغاء</button></p></div>';
-    document.body.appendChild(o); o.querySelector('[data-ok]').onclick = () => { o.remove(); res(true); }; o.querySelector('[data-no]').onclick = () => { o.remove(); res(false); };
+    document.body.appendChild(o); o.querySelector('[data-ok]').onclick = () => { o.querySelectorAll('select[data-rv]').forEach((s) => { if (RV && RV[+s.dataset.rv]) RV[+s.dataset.rv].pick = s.value; }); o.remove(); res(true); }; o.querySelector('[data-no]').onclick = () => { o.remove(); res(false); };
   });
 }
 async function cloudOpen() {
@@ -2743,11 +2873,14 @@ function syncMonths() {
 const chunkA = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 async function syncSummaries() {
   if (!CLOUD_ON || !ST || fh !== CH) return;
+  const P = idProblems(ST); if (P) throw new Error('الرقم الوظيفي متكرر أو فاضي في ' + (P.dupRows + P.empty) + ' صف، فملخص المشاريع والتكلفة ما اتحدثوش. صحح الأرقام في ورقة الموظفين وارفع الملف تاني');
   const months = syncMonths(), periods = [];
   for (const ym of months) {
     const ms = PR.monthSummary(ST, ym), rows = ms.rows.filter((r) => r.id);
     const out = [];
     for (const r of rows) { const d = {}; PM_KEYS.forEach((k) => { if (r[k] !== undefined && r[k] !== '') d[k] = r[k]; }); out.push({ month: ym, emp_key: await empKey(r.id), project_code: r.project ? String(r.project) : null, data: d, updated_at: new Date().toISOString() }); }
+    const seenK = {}; for (let i = out.length - 1; i >= 0; i--) { const x = out[i]; const y = seenK[x.emp_key]; if (!y) { seenK[x.emp_key] = x; continue; }
+      Object.keys(x.data).forEach((k) => { if (typeof x.data[k] === 'number') y.data[k] = PR.r2((PR.num(y.data[k])) + x.data[k]); else if (y.data[k] === undefined) y.data[k] = x.data[k]; }); out.splice(i, 1); }
     for (const part of chunkA(out, 300)) await cFetch('/rest/v1/payroll_pm?on_conflict=month,emp_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, json: part });
     const keep = out.map((x) => x.emp_key);
     await cFetch('/rest/v1/payroll_pm?month=eq.' + ym + (keep.length ? '&emp_key=not.in.(' + keep.join(',') + ')' : ''), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
@@ -2766,6 +2899,7 @@ async function syncCost() {
   const runs = [], e2p = {}; emps.forEach((x) => { e2p[x.emp_no] = x.project_code; });
   for (const r of PR.activeRuns(ST.runs || [])) { if (!r.id || !r.month) continue; const key = await empKey(r.id);
     runs.push({ month: r.month, emp_no: key, project_code: r.project ? String(r.project) : e2p[key] || null, data: { 'الشهر': r.month, 'الرقم الوظيفي': key, 'كود المشروع': r.project || '', 'تأمينات (حصة المنشأة)': PR.num(r.gosiEr), 'قيمة الإضافي': PR.num(r.otAmount), 'ساعات الإضافي': PR.num(r.otHours), 'مكافآت': PR.num(r.bonus), 'إجمالي المستحق': PR.num(r.gross), 'صافي الراتب': PR.num(r.net), 'أيام العمل': PR.num(r.days) } }); }
+  if (new Set(emps.map((x) => x.emp_no)).size !== emps.length) throw new Error('فيه رقم وظيفي متكرر، فجداول التكلفة ما اتغيرتش');
   try { await cFetch('/rest/v1/rpc/pc_payroll_snapshot', { method: 'POST', json: { lbl: 'قبل تحديث التكلفة من صفحة الرواتب' } }); } catch (e) { /* النسخة الاحتياطية اختيارية هنا: الملف الكامل نفسه محفوظ في السجل */ }
   await cFetch('/rest/v1/payroll_runs?month=neq.__none__', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
   await cFetch('/rest/v1/payroll_employees?emp_no=neq.__none__', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
@@ -2779,7 +2913,7 @@ async function syncCost() {
 // ---------- شريط الموقع ----------
 if (CLOUD_ON) {
   const st = document.createElement('style');
-  st.textContent = '.pcc-modal{position:fixed;inset:0;background:rgba(10,25,45,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}.pcc-box{background:#fff;color:#1b2a3a;border-radius:12px;padding:20px;max-width:640px;width:100%;max-height:88vh;overflow:auto}';
+  st.textContent = '.pcc-modal{position:fixed;inset:0;background:rgba(10,25,45,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}.pcc-rv{border-collapse:collapse;font-size:12px;margin:6px 0}.pcc-rv td,.pcc-rv th{border:1px solid #d5dde6;padding:3px 6px}.pcc-box{background:#fff;color:#1b2a3a;border-radius:12px;padding:20px;max-width:640px;width:100%;max-height:88vh;overflow:auto}';
   document.head.appendChild(st);
   const hb = document.createElement('a'); hb.className = 'btn'; hb.href = './'; hb.textContent = 'الرجوع للموقع'; $('header').insertBefore(hb, $('header').firstChild);
   const bOpen = $('#bOpen'); if (bOpen) { bOpen.textContent = 'رفع ملف كتحديث'; bOpen.title = 'اختيار ملف Excel بنفس شكل قاعدة بيانات الرواتب ليحل محل ملف الموقع بعد المراجعة'; }
