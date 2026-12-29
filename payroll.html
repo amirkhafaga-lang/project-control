@@ -1620,7 +1620,7 @@ let saveT;
 // المسودة في المتصفح للاسترجاع فقط وليست قاعدة بيانات: تُحفظ ما دامت هناك تعديلات لم تحفظ في Excel، وتُمسح بعد الحفظ
 function persist0() { clearTimeout(saveT); saveT = setTimeout(() => { try { if (!dirty) { localStorage.removeItem(LS); return; } localStorage.setItem(LS, JSON.stringify({ ST, fileName, dirty, at: Date.now() })); } catch (e) { /* المتصفح لا يسمح */ } }, 300); }
 function mutate(fn, rerender) { undo.push(JSON.stringify(ST)); if (undo.length > 40) undo.shift(); fn(); dirty = true; persist(); head(); if (rerender !== false) render(); autoSave(); }
-function doUndo() { if (!undo.length) { toast('لا يوجد ما يمكن التراجع عنه'); return; } const aud = ST.audit || []; ST = JSON.parse(undo.pop()); ST.audit = aud; audit('تراجع', '', '', '', '', '', 'تراجع عن آخر تعديل'); dirty = true; persist(); head(); render(); autoSave(); toast('تم التراجع'); }
+function doUndo() { if (!undo.length) { toast('لا يوجد ما يمكن التراجع عنه'); return; } setTimeout(() => { if (typeof applySubs === 'function') applySubs(); }, 50); const aud = ST.audit || []; ST = JSON.parse(undo.pop()); ST.audit = aud; audit('تراجع', '', '', '', '', '', 'تراجع عن آخر تعديل'); dirty = true; persist(); head(); render(); autoSave(); toast('تم التراجع'); }
 function setState(st, name) { ST = st; ORDER_FIX(); fileName = name || fileName; undo = []; persist(); head(); render(); }
 function ORDER_FIX() { PR.ensureArrays(ST); if (!ST.docTypes.length) ST.docTypes = PR.cloneDocTypes(); if (!ST.settings.length) ST.settings = PR.DEFAULT_SETTINGS.map(([key, value, label, note]) => ({ key, value, label, note })); }
 function emptyState() { return { employees: [], projects: PR.cloneProjects(), movements: [], advances: [], leaves: [], exits: [], runs: [], eos: [], docs: [], docTypes: PR.cloneDocTypes(), leaveLedger: [], custody: [], adjustments: [], clearances: [], discipline: [], history: [], audit: [], _extra: { cols: {}, sheets: [] }, settings: PR.DEFAULT_SETTINGS.map(([key, value, label, note]) => ({ key, value, label, note })) }; }
@@ -1973,6 +1973,7 @@ async function importMovements(file) {
   ov.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); if (!plan.ok) return; let r; mutate(() => { r = PR.applyMovementImport(ST, plan, meta({ file: file.name })); }); ov.remove(); toast('تم استيراد حركات ' + r.employees + ' موظف لشهر ' + YM + '. راجعها ثم احفظ الملف.'); });
 }
 function unlockDialog() {
+  if (typeof cloudUnlockBlocked === 'function' && cloudUnlockBlocked()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = '<form class="dlg"><h3 style="margin-top:0">فتح شهر ' + esc(YM) + ' للتعديل</h3><p>المسير المعتمد يبقى في الأرشيف كما هو. بعد التعديل أعد الاعتماد من «مسير الرواتب» فيُنشأ إصدار جديد ويُقفل الشهر مرة أخرى.</p>' +
     '<label>اسمك (مطلوب)<input class="f" name="by" type="text" value="' + esc(WHO) + '"></label><label>السبب (مطلوب)<input class="f" name="reason" type="text"></label>' +
@@ -2045,6 +2046,18 @@ function renumberDialog(oldId) {
   });
   nIn.focus();
 }
+// قفل الشهر الشامل: بعد اعتماد شهر لموظف، أي تعديل بيمس الشهر ده له (السلف، الإجازات، الخروج، الخصومات والإضافات، العهد، المخالصات، بيانات الموظف) بيترفض لحد ما الشهر يتفتح
+function lockedMonthsFor(id) { return [...new Set(PR.activeRuns(ST.runs).filter((r) => String(r.id) === String(id)).map((r) => r.month))].filter((m) => PR.isLocked(ST, m, id)).sort(); }
+function lockHit(key, row, k, newVal) {
+  if (!['advances', 'leaves', 'exits', 'adjustments', 'custody', 'leaveLedger', 'clearances', 'eos'].includes(key) || !row) return null;
+  const ids = [row.id, k === 'id' ? newVal : null].filter((x) => x != null && String(x) !== ''), months = new Set();
+  ['month', 'start', 'date', 'from', 'to', 'lastDay'].forEach((f) => [row[f], f === k ? newVal : null].forEach((v) => { const s = String(v == null ? '' : v); if (/^\d{4}-\d{2}/.test(s)) months.add(s.slice(0, 7)); }));
+  for (const id of ids) {
+    if (key === 'advances') { const st0 = String(row.start || '').slice(0, 7); lockedMonthsFor(id).forEach((m) => { if (!st0 || m >= st0) months.add(m); }); }
+    for (const m of months) if (PR.isLocked(ST, m, id)) return m;
+  }
+  return null;
+}
 function empDialog(id) {
   const isNew = id == null, e = isNew ? { id: String(1 + Math.max(1000, ...ST.employees.map((x) => parseInt(x.id, 10) || 0))), saudi: 'لا', status: 'على رأس العمل', pay: 'تحويل بنكي', contract: 'غير محدد المدة', hire: todayStr } : Object.assign({}, empById(id));
   const fld = (c) => {
@@ -2084,6 +2097,7 @@ function empDialog(id) {
     const diffs = PR.diffEmployee(oldE, o);
     if (!isNew && !diffs.length) { close(); toast('لا يوجد تغيير'); return; }
     if (!isNew && diffs.some((x) => x.hist) && !m.reason) { toast('اكتب سبب التغيير في خانة «السبب» قبل الحفظ'); return; }
+    if (!isNew && diffs.length) { const lm = lockedMonthsFor(id).pop(); if (lm && String(m.effective) <= PR.monthEnd(lm)) { toast('شهر ' + lm + ' معتمد ومقفول لهذا الموظف. خلي تاريخ السريان بعد ' + PR.monthEnd(lm) + '، أو افتح الشهر للتعديل الأول'); return; } }
     mutate(() => { if (isNew) ST.employees.push(o); else { const i = ST.employees.findIndex((x) => String(x.id) === String(id)); ST.employees[i] = o; } PR.recordEmployeeChange(ST, oldE, o, m); });
     close(); toast('تم حفظ بيانات ' + o.name + (isNew ? '' : ' · ' + diffs.length + ' تغيير مسجل'));
   });
@@ -2125,8 +2139,8 @@ function vRun() {
   const chk = PR.dataChecks(ST, YM, rows), crit = chk.filter((x) => x.level === 'حرج').length, wn = chk.length - crit;
   const apNet = ap.reduce((s, r) => s + PR.num(r.net), 0), curNet = PR.sumRows(rows).net;
   const differs = ap.length && Math.abs(apNet - curNet) > 0.01;
-  return '<h2>مسير رواتب ' + YM + '</h2><p class="sub">' + (ap.length ? 'معتمد بتاريخ ' + esc(ap[0].approvedAt) + (differs ? ' · <span class="warn">البيانات تغيرت بعد الاعتماد (صافي المعتمد ' + fmt(apNet) + ')</span>' : '') : 'لم يعتمد بعد. الاعتماد يحفظ نسخة ثابتة من المسير في ورقة «المسيرات المعتمدة» وتبنى عليها التقارير.') + '</p>' +
-    '<div class="bar"><select class="f" id="runP" style="max-width:280px">' + projOpts(ui.runP, true) + '</select><span class="grow"></span><button class="btn pri" data-act="approve">' + (ap.length ? 'إعادة اعتماد المسير' : 'اعتماد المسير') + '</button>' + pBtn('run', 'طباعة المسير / PDF') + '<button class="btn" data-act="regXl">تنزيل كشف الرواتب Excel</button><button class="btn" data-act="wpsXl">ملف التحويل البنكي</button></div>' +
+  return '<h2>مسير رواتب ' + YM + '</h2>' + (typeof subBanner === 'function' ? subBanner() : '') + '<p class="sub">' + (ap.length ? 'معتمد بتاريخ ' + esc(ap[0].approvedAt) + (differs ? ' · <span class="warn">البيانات تغيرت بعد الاعتماد (صافي المعتمد ' + fmt(apNet) + ')</span>' : '') : 'لم يعتمد بعد. الاعتماد يحفظ نسخة ثابتة من المسير في ورقة «المسيرات المعتمدة» وتبنى عليها التقارير.') + '</p>' +
+    '<div class="bar"><select class="f" id="runP" style="max-width:280px">' + projOpts(ui.runP, true) + '</select><span class="grow"></span><button class="btn pri" data-act="approve">' + (typeof cloudBook === 'function' && cloudBook() ? (ap.length ? 'إرسال نسخة جديدة للاعتماد' : 'إرسال المسير للاعتماد') : (ap.length ? 'إعادة اعتماد المسير' : 'اعتماد المسير')) + '</button>' + pBtn('run', 'طباعة المسير / PDF') + '<button class="btn" data-act="regXl">تنزيل كشف الرواتب Excel</button><button class="btn" data-act="wpsXl">ملف التحويل البنكي</button></div>' +
     '<p class="' + (crit ? 'msg err' : 'msg') + '">' + (crit ? '<b>' + crit + ' خطأ حرج</b> و' : '') + wn + ' تنبيه في هذا المسير. <a href="#check">عرض التفاصيل في «فحص البيانات»</a></p>' +
     (vers.length ? '<h3>إصدارات اعتماد ' + esc(YM) + '</h3><div class="tw"><table><thead><tr><th>الإصدار</th><th>الحالة</th><th>تاريخ الاعتماد</th><th>بواسطة</th><th>السبب</th><th class="n">الموظفين</th><th class="n">الصافي</th></tr></thead><tbody>' +
       vers.map((v) => '<tr><td>' + v.version + '</td><td>' + esc(v.state) + '</td><td>' + esc(v.approvedAt) + '</td><td>' + esc(v.approvedBy || (v.version === 1 && !v.reason ? 'قبل الإصدار 3' : '')) + '</td><td>' + esc(v.reason) + '</td><td class="n">' + v.count + '</td><td class="n">' + fmt(v.net) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
@@ -2158,6 +2172,7 @@ function approveDialog() {
     if (prev.length && !by) { toast('اكتب اسم المعتمِد لإعادة الاعتماد'); return; }
     if (by && by !== WHO) { WHO = by; try { sessionStorage.setItem('payroll_user', WHO); } catch (er) { /* غير متاح */ } const w = $('#who'); if (w) w.value = WHO; }
     if (crit.length && !fd.get('ack')) { toast('يوجد أخطاء حرجة. راجعها أو أكد أنك تريد الاعتماد رغمها.'); return; }
+    if (typeof cloudSubmit === 'function' && cloudSubmit(YM, ui.runP, rows, { reason, critical: crit.length })) { ov.remove(); return; }
     let res; mutate(() => { res = PR.approveRun(ST, YM, ui.runP, rows, meta({ by: by || who(), reason, critical: crit.length, at: PR.stamp().slice(0, 16) })); });
     ov.remove(); toast('تم اعتماد مسير ' + YM + ' الإصدار ' + res.version + ' (' + rows.length + ' موظف). احفظ الملف لتثبيته في Excel.');
   });
@@ -2479,6 +2494,7 @@ main.addEventListener('change', (e) => {
       return;
     }
     const extra = d.key === 'exits' || d.key === 'leaves';
+    { const lm = lockHit(d.key, ST[d.key][+d.i], d.k, t.value); if (lm) { toast('شهر ' + lm + ' معتمد ومقفول لهذا الموظف، فالتعديل ده مش مسموح. افتح الشهر للتعديل الأول'); render(); return; } }
     mutate(() => {
       const row = ST[d.key][+d.i], c = S_[d.key].cols.find((x) => x.k === d.k);
       const before = row[d.k];
@@ -2752,7 +2768,7 @@ async function openFile(file, handle) {
     if (RV.length) applyRunReview(state, RV);
     PR.ensureArrays(state); state.audit.push({ at: PR.stamp(), by: who(), action: 'رفع ملف كتحديث', sheet: 'كل الأوراق', key: '', field: '', oldVal: ST ? ST.employees.length + ' موظف' : '', newVal: state.employees.length + ' موظف', note: 'من ملف ' + file.name });
     fh = CH; CH.force = true; dirty = true; setState(state, ST ? fileName : 'قاعدة_بيانات_الرواتب_الرئيسية.xlsx'); cloudState = 'ready';
-    if (await writeHandle(CH, false)) toast('تم تحديث ملف الرواتب على الموقع من ' + file.name + ' (والنسخة السابقة محفوظة)');
+    if (await writeHandle(CH, false)) { toast('تم تحديث ملف الرواتب على الموقع من ' + file.name + ' (والنسخة السابقة محفوظة)'); applySubs(); }
   } catch (e) { toast('تعذر قراءة الملف: ' + (e.message || e)); }
 }
 const SALK = ['basic', 'housing', 'transport', 'phone', 'fuel', 'other'];
@@ -2827,7 +2843,8 @@ async function cloudOpen() {
   cLoad(); if (!CS) { cloudState = 'nologin'; render(); return; }
   try {
     const ok = await cFetch('/rest/v1/rpc/pc_payroll_book', { method: 'POST', json: {} });
-    if (!ok) { cloudState = 'denied'; render(); return; }
+    try { APPROVER = !!(await cFetch('/rest/v1/rpc/pc_payroll_approver', { method: 'POST', json: {} })); } catch (e) { APPROVER = false; }
+    if (!ok || (APPROVER && /[?&]approve=1/.test(location.search))) { if (APPROVER) { cloudState = 'approver'; await loadSubs(); } else cloudState = 'denied'; render(); return; }
     try { const m = await cFetch('/rest/v1/members?select=name&email=eq.' + encodeURIComponent(String(CS.email || '').toLowerCase())); cloudMe = m && m[0]; } catch (e) { cloudMe = null; }
     if (cloudMe && cloudMe.name) { WHO = cloudMe.name; const w = $('#who'); if (w) { w.value = WHO; w.readOnly = true; w.title = 'اسم المستخدم من حساب الموقع'; } }
     const stamp = await cInfo();
@@ -2837,6 +2854,7 @@ async function cloudOpen() {
     const blob = await r.blob();
     cloudStamp = stamp; cloudState = 'ready';
     await openFile0(new File([blob], 'قاعدة_بيانات_الرواتب_الرئيسية.xlsx'), CH);
+    applySubs();
     if (needMig) { fh = CH; toast('الملف على الموقع بإصدار قديم. جهزت الأوراق الجديدة، واضغط «حفظ على الموقع» لحفظها.'); }
     head();
   } catch (e) { cloudState = 'error'; cloudErr = e.message || String(e); render(); }
@@ -2846,6 +2864,7 @@ function vWelcome() {
   const home = '<a class="btn" href="./">الرجوع للموقع</a>';
   if (cloudState === 'loading') return '<p class="sub">جاري فتح ملف الرواتب من الموقع…</p>';
   if (cloudState === 'nologin') return '<h2>نظام الرواتب</h2><p class="msg">سجّل الدخول من الصفحة الرئيسية للموقع الأول، وبعدين افتح صفحة الرواتب.</p><p>' + home + '</p>';
+  if (cloudState === 'approver') return vApprover();
   if (cloudState === 'denied') return '<h2>نظام الرواتب</h2><p class="msg err">ملف الرواتب الكامل متاح لمدير النظام والموارد البشرية بس.</p><p>' + home + '</p>';
   if (cloudState === 'error') return '<h2>نظام الرواتب</h2><p class="msg err">' + esc(cloudErr) + '</p><p><button class="btn pri" data-act="reopen">إعادة المحاولة</button> ' + home + '</p>';
   if (cloudState === 'nofile') return '<h2>نظام الرواتب على الموقع</h2><p class="sub">لسه مافيش ملف رواتب على الموقع.</p><div class="welcome"><div class="card"><h3>رفع ملف قاعدة بيانات الرواتب</h3><p>نفس ملف «قاعدة بيانات الرواتب الرئيسية» بكل أوراقه. هيتحفظ في مخزن خاص للموارد البشرية ومدير النظام.</p><label class="btn pri" for="fIn" tabindex="0">اختيار الملف</label></div></div><p>' + home + '</p>';
@@ -2910,6 +2929,107 @@ async function syncCost() {
   }
   for (const part of chunkA(runs, 300)) await cFetch('/rest/v1/payroll_runs', { method: 'POST', headers: { Prefer: 'return=minimal' }, json: part });
 }
+// ---------- فصل الإدخال عن الاعتماد ----------
+// الموارد البشرية «ترسل» المسير، والمعتمد بحساب تاني يعتمده من قاعدة البيانات. الشهر ما يتعتبرش معتمد في الصفحة إلا لو أرقامه مطابقة لاعتماد مسجل
+let SUBS = [], APPROVER = false, subsBusy = false;
+const SUB_KEYS = ['totalWage', 'days', 'absent', 'otAmount', 'bonus', 'gross', 'gosiEmp', 'totalDed', 'net', 'gosiEr', 'cost'];
+async function runHash(rows) {
+  const s = rows.filter((r) => r.id).map((r) => [String(r.id).trim()].concat(['net', 'gross', 'totalDed', 'cost', 'gosiEr'].map((k) => PR.r2(PR.num(r[k])).toFixed(2))).join('|')).sort().join('\n');
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  return [...d].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function subPayload(rows) {
+  const out = []; for (const r of rows.filter((x) => x.id)) { const d = { k: await empKey(r.id), name: r.name || '', job: r.job || '', project: r.project || '' }; SUB_KEYS.forEach((k) => { d[k] = PR.r2(PR.num(r[k])); }); out.push(d); }
+  const t = { count: out.length }; SUB_KEYS.filter((k) => !['days', 'absent'].includes(k)).forEach((k) => { t[k] = PR.r2(out.reduce((s, x) => s + PR.num(x[k]), 0)); });
+  const bp = {}; out.forEach((x) => { const p = x.project || '—'; bp[p] = bp[p] || { count: 0, net: 0, cost: 0 }; bp[p].count++; bp[p].net = PR.r2(bp[p].net + x.net); bp[p].cost = PR.r2(bp[p].cost + x.cost); }); t.byProject = bp;
+  return { rows: out, totals: t };
+}
+const cloudBook = () => CLOUD_ON && fh === CH && cloudState === 'ready';
+// زر «اعتماد» في صفحة المسير على الموقع = إرسال للمعتمد
+function cloudSubmit(ym, proj, rows, info) {
+  if (!cloudBook()) return false;
+  (async () => { try { const P = await subPayload(rows), h = await runHash(rows);
+    const id = await cFetch('/rest/v1/rpc/pc_payroll_submit', { method: 'POST', json: { m: ym, proj: proj || '', r: P.rows, t: P.totals, h, note: (info && info.reason) || null } });
+    mutate(() => { PR.ensureArrays(ST); ST.audit.push({ at: PR.stamp(), by: who(), action: 'إرسال للاعتماد', sheet: PR.SCHEMA.runs.sheet, key: ym + (proj ? ' · ' + proj : ''), field: 'رقم الإرسال', oldVal: '', newVal: String(id), note: P.totals.count + ' موظف · صافي ' + P.totals.net }); }, false);
+    toast('اتبعت مسير ' + ym + ' للاعتماد (' + P.totals.count + ' موظف، صافي ' + P.totals.net.toLocaleString('en-US') + '). هيتقفل ويظهر معتمد أول ما المعتمد يوافق.'); await loadSubs(); render();
+  } catch (e) { toast('تعذر إرسال المسير للاعتماد: ' + (e.message || e)); } })();
+  return true;
+}
+function cloudUnlockBlocked() { if (!cloudBook()) return false; toast('فتح شهر معتمد بيكون من المعتمد بس، من صفحة الاعتماد. اطلب منه يفتحه وهيتفتح هنا تلقائي.'); return true; }
+async function loadSubs() { try { SUBS = await cFetch('/rest/v1/payroll_submissions?select=id,month,project,hash,status,totals,submitted_by,submitted_at,submit_note,decided_by,decided_name,decided_at,decide_note&order=id.desc&limit=300') || []; } catch (e) { SUBS = []; } return SUBS; }
+const latestSub = (ym, proj, st) => SUBS.find((s) => s.month === ym && (s.project || '') === (proj || '') && (!st || st.includes(s.status)));
+// بعد فتح الملف: يطبّق الاعتمادات المسجلة، ويلغي أي «معتمد» في الملف مالوش اعتماد مطابق، ويرسل المسيرات القديمة اللي في الملف للتسجيل
+async function applySubs() {
+  if (!cloudBook() || subsBusy) return; subsBusy = true;
+  try {
+    await loadSubs(); const notes = []; let changed = false; const at = PR.stamp(), by = who();
+    const groups = {}; PR.activeRuns(ST.runs).forEach((r) => { const k = r.month + '|'; (groups[k] = groups[k] || []).push(r); });
+    SUBS.forEach((s) => { const k = s.month + '|' + (s.project || ''); if (!groups[k]) groups[k] = []; });
+    for (const k of Object.keys(groups)) {
+      const [ym, proj] = k.split('|'), act = PR.activeRuns(ST.runs).filter((r) => r.month === ym && (!proj || String(r.project) === proj));
+      const s = SUBS.find((x) => x.month === ym && (x.project || '') === proj && ['معتمد', 'مفتوح للتعديل', 'بانتظار الاعتماد'].includes(x.status));
+      const ok = SUBS.find((x) => x.month === ym && (x.project || '') === proj && x.status === 'معتمد');
+      if (s && s.status === 'مفتوح للتعديل') { if (!PR.unlockedMonths(ST).includes(ym)) { PR.unlockMonth(ST, ym, { by: s.decided_name || s.decided_by, at, reason: 'فتح من المعتمد: ' + (s.decide_note || '') }); changed = true; notes.push('شهر ' + ym + ' اتفتح للتعديل من المعتمد'); } continue; }
+      if (ok) {
+        if (act.length && (await runHash(act)) === ok.hash) continue;
+        if (act.length) { act.forEach((r) => { r.runState = 'ملغاة: مش مطابقة لاعتماد مسجل'; }); changed = true; notes.push('مسير ' + ym + ' اللي في الملف مش مطابق للاعتماد المسجل واتلغى من الملف'); }
+        const calc = PR.runPayroll(ST, ym, proj || undefined);
+        if ((await runHash(calc)) === ok.hash) { PR.approveRun(ST, ym, proj, calc, { by: ok.decided_name || ok.decided_by, at: String(ok.decided_at || '').slice(0, 16).replace('T', ' '), reason: 'اعتماد رقم ' + ok.id }); changed = true; notes.push('مسير ' + ym + ' اتعتمد من ' + (ok.decided_name || ok.decided_by)); }
+        else notes.push('مسير ' + ym + ' معتمد على الموقع، بس الأرقام اتغيرت بعد الإرسال. راجع وأرسله تاني');
+        continue;
+      }
+      if (act.length) { // «معتمد» في الملف من غير اعتماد مسجل: يتحول مسودة ويتبعت للمعتمد
+        const h = await runHash(act), pend = SUBS.find((x) => x.month === ym && (x.project || '') === proj && x.status === 'بانتظار الاعتماد' && x.hash === h);
+        if (!pend) { const P = await subPayload(act); await cFetch('/rest/v1/rpc/pc_payroll_submit', { method: 'POST', json: { m: ym, proj, r: P.rows, t: P.totals, h, note: 'مسير معتمد في الملف قبل تسجيل الاعتماد على الموقع' } }); }
+        act.forEach((r) => { r.runState = 'ملغاة: بانتظار تسجيل الاعتماد على الموقع'; }); changed = true; notes.push('مسير ' + ym + ' اتبعت للمعتمد، ولحد ما يعتمده هيظهر مسودة بنفس الأرقام');
+      }
+    }
+    if (changed) { await loadSubs(); mutate(() => { ST.audit.push({ at, by, action: 'مطابقة الاعتمادات', sheet: PR.SCHEMA.runs.sheet, key: '', field: '', oldVal: '', newVal: '', note: notes.join(' · ') }); }); }
+    if (notes.length) toast(notes.join('\n'));
+  } catch (e) { toast('تعذر مطابقة الاعتمادات: ' + (e.message || e)); } finally { subsBusy = false; }
+}
+function subBanner() {
+  if (!cloudBook() || !SUBS.length) return '';
+  const pend = SUBS.filter((s) => s.status === 'بانتظار الاعتماد');
+  return pend.length ? '<div class="msg">بانتظار الاعتماد: ' + pend.map((s) => esc(s.month) + (s.project ? ' · ' + esc(s.project) : '') + ' (' + (s.totals && s.totals.count) + ' موظف)').join('، ') + (APPROVER ? ' · <a href="?approve=1">صفحة الاعتماد</a>' : '') + '</div>' : '';
+}
+// صفحة المعتمد: من غير ملف الرواتب الكامل (مفيش هوية ولا آيبان ولا إجراءات سرية)
+let apOpen = null;
+function vApprover() {
+  const fm = (n) => PR.r2(PR.num(n)).toLocaleString('en-US'), home = '<a class="btn" href="./">الرجوع للموقع</a>';
+  const prevOk = (ym) => SUBS.find((s) => s.status === 'معتمد' && s.month === PR.prevMonth(ym));
+  const pend = SUBS.filter((s) => s.status === 'بانتظار الاعتماد'), done = SUBS.filter((s) => ['معتمد', 'مفتوح للتعديل', 'مرفوض'].includes(s.status)).slice(0, 12);
+  const card = (s) => { const t = s.totals || {}, pv = prevOk(s.month), pt = (pv && pv.totals) || {};
+    return '<div class="card" style="margin:10px 0"><h3>مسير ' + esc(s.month) + (s.project ? ' · ' + esc(s.project) : '') + ' <span class="sub">رقم ' + s.id + '</span></h3>' +
+      '<p>' + t.count + ' موظف · الإجمالي ' + fm(t.gross) + ' · الخصومات ' + fm(t.totalDed) + ' · <b>الصافي ' + fm(t.net) + '</b> · تأمينات المنشأة ' + fm(t.gosiEr) + ' · التكلفة ' + fm(t.cost) + '</p>' +
+      (pv ? '<p class="sub">مقارنة بـ ' + esc(pv.month) + ': الموظفين ' + (t.count - pt.count) + ' · الصافي ' + fm(t.net - pt.net) + ' · التكلفة ' + fm(t.cost - pt.cost) + '</p>' : '') +
+      '<p class="sub">أرسله ' + esc(s.submitted_by) + ' · ' + esc(String(s.submitted_at || '').slice(0, 16).replace('T', ' ')) + (s.submit_note ? ' · ' + esc(s.submit_note) : '') + '</p>' +
+      '<table class="pcc-rv"><tr><th>المشروع</th><th>موظفين</th><th>الصافي</th><th>التكلفة</th></tr>' + Object.keys(t.byProject || {}).sort().map((p) => '<tr><td>' + esc(p) + '</td><td>' + t.byProject[p].count + '</td><td>' + fm(t.byProject[p].net) + '</td><td>' + fm(t.byProject[p].cost) + '</td></tr>').join('') + '</table>' +
+      '<p><button class="btn" data-pa="rows:' + s.id + '">' + (apOpen === s.id ? 'إخفاء الموظفين' : 'عرض الموظفين') + '</button> ' + (s.status === 'بانتظار الاعتماد' ? '<button class="btn pri" data-pa="ok:' + s.id + '">اعتماد</button> <button class="btn" data-pa="no:' + s.id + '">رفض</button>' : s.status === 'معتمد' ? '<button class="btn" data-pa="open:' + s.id + '">فتح الشهر للتعديل</button>' : '') + '</p>' +
+      (apOpen === s.id ? '<div id="apRows" class="sub">جاري التحميل…</div>' : '') + '</div>'; };
+  return '<h2>اعتماد مسيرات الرواتب</h2><p class="sub">المسيرات اللي أرسلتها الموارد البشرية. الصفحة دي فيها الأرقام بس، من غير الهوية أو الآيبان أو الإجراءات السرية.</p>' +
+    (pend.length ? pend.map(card).join('') : '<p class="msg">مافيش مسيرات مستنية الاعتماد.</p>') +
+    (done.length ? '<h3>آخر القرارات</h3><table class="pcc-rv"><tr><th>الشهر</th><th>الحالة</th><th>الصافي</th><th>بواسطة</th><th>الوقت</th></tr>' + done.map((s) => '<tr><td>' + esc(s.month) + '</td><td>' + esc(s.status) + '</td><td>' + fm((s.totals || {}).net) + '</td><td>' + esc(s.decided_name || s.decided_by || '') + '</td><td>' + esc(String(s.decided_at || '').slice(0, 16).replace('T', ' ')) + '</td></tr>').join('') + '</table>' +
+      done.filter((s) => s.status === 'معتمد').map(card).join('') : '') + '<p>' + home + '</p>';
+}
+async function apRows(id) {
+  const el = document.getElementById('apRows'); if (!el) return;
+  try { const r = await cFetch('/rest/v1/payroll_submissions?select=rows&id=eq.' + id); const rows = ((r && r[0] && r[0].rows) || []).slice().sort((a, b) => String(a.project).localeCompare(String(b.project)) || String(a.name).localeCompare(String(b.name)));
+    const fm = (n) => PR.r2(PR.num(n)).toLocaleString('en-US');
+    el.innerHTML = '<table class="pcc-rv"><tr><th>الاسم</th><th>المهنة</th><th>المشروع</th><th>أيام</th><th>الإجمالي</th><th>الخصومات</th><th>الصافي</th><th>التكلفة</th></tr>' + rows.map((x) => '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.job) + '</td><td>' + esc(x.project) + '</td><td>' + x.days + '</td><td>' + fm(x.gross) + '</td><td>' + fm(x.totalDed) + '</td><td>' + fm(x.net) + '</td><td>' + fm(x.cost) + '</td></tr>').join('') + '</table>';
+  } catch (e) { el.textContent = 'تعذر التحميل: ' + (e.message || e); }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-pa]'); if (!b) return; const [a, sid] = b.getAttribute('data-pa').split(':'), id = +sid;
+  if (a === 'rows') { apOpen = apOpen === id ? null : id; render(); if (apOpen) apRows(id); return; }
+  const s = SUBS.find((x) => x.id === id); if (!s) return;
+  try {
+    if (a === 'ok') { if (!confirm('اعتماد مسير ' + s.month + ': ' + s.totals.count + ' موظف بصافي ' + PR.r2(s.totals.net).toLocaleString('en-US') + '؟ الشهر هيتقفل بعد الاعتماد.')) return; toast(await cFetch('/rest/v1/rpc/pc_payroll_decide', { method: 'POST', json: { sid: id, ok: true, note: null } })); }
+    else if (a === 'no') { const n = prompt('سبب الرفض (هيوصل للموارد البشرية):'); if (!n || !n.trim()) return; toast(await cFetch('/rest/v1/rpc/pc_payroll_decide', { method: 'POST', json: { sid: id, ok: false, note: n.trim() } })); }
+    else if (a === 'open') { const n = prompt('سبب فتح شهر ' + s.month + ' للتعديل:'); if (!n || !n.trim()) return; toast(await cFetch('/rest/v1/rpc/pc_payroll_reopen', { method: 'POST', json: { sid: id, note: n.trim() } })); }
+  } catch (er) { toast(er.message || String(er)); }
+  await loadSubs(); render();
+});
 // ---------- شريط الموقع ----------
 if (CLOUD_ON) {
   const st = document.createElement('style');
