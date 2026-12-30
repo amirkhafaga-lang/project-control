@@ -706,7 +706,7 @@ function editTable(el, key, filter, defaults, opts={}){
   idx.forEach((ri,n)=>{ const r=rows[ri]; h+='<tr><td class="muted">'+(n+1)+'</td>'+cols.map(c=>{ const v=r[c]===undefined?'':r[c]; const ro=opts.locked||(opts.readonly||[]).includes(c);
       if(ro) return '<td'+(wideC.has(c)?' class="wrap"':'')+'>'+esc(v)+'</td>';
       if(wideC.has(c)) return '<td style="min-width:260px"><textarea rows="'+Math.max(1,Math.min(8,Math.ceil(String(v).length/38)+(String(v).match(/\n/g)||[]).length))+'" data-ri="'+ri+'" data-c="'+esc(c)+'">'+esc(v)+'</textarea></td>';
-      if(lists[c]) return '<td><select class="fit" style="min-width:'+fitW[c]+'ch" data-ri="'+ri+'" data-c="'+esc(c)+'"><option></option>'+lists[c].map(o=>'<option'+(String(v)===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></td>';
+      if(lists[c]) return '<td><select class="fit" style="min-width:'+fitW[c]+'ch" data-ri="'+ri+'" data-c="'+esc(c)+'"><option></option>'+lists[c].map(o=>'<option value="'+esc(o)+'"'+(String(v)===o?' selected':'')+'>'+esc(c==='الدور'?roleLabel(o):o)+'</option>').join('')+'</select></td>';
       const type = DATE_COLS.has(c)?'date':NUM_COLS.has(c)?'number':'text';
       return '<td><input class="fit" style="min-width:'+(type==='date'?16:fitW[c]+(type==='number'?3:0))+'ch" type="'+type+'" '+(type==='number'?'step="any"':'')+(dl[c]?' list="'+dl[c]+'"':'')+' data-ri="'+ri+'" data-c="'+esc(c)+'" value="'+esc(v)+'"></td>'; }).join('')+
       '<td class="noprint">'+(opts.locked?'':'<button class="btn small danger" data-del="'+ri+'">حذف</button>')+'</td></tr>'; });
@@ -755,7 +755,8 @@ function canWrite(key, code){ if(!curUser()) return true; const r=curRole(); con
     case 'الإدارة المالية': return has(['ownerCerts','ownerCertSum','certs','expenses','costRep','subRates','supplies','materials','log']);
     case 'إدارة الحركة': return has(['equipMoves','log']);
     default: return key==='log'; } }
-function lockPage(m){ if(!isViewOnly()) return;
+function lockPage(m){ if(!isViewOnly()) return; lockAll(m); }
+function lockAll(m){
   m.querySelectorAll('[data-del],[data-delact],[data-mdel],[data-mvdel],[data-add],#bAddAct,#bCopy,#bImpBoq,#bImpDaily,#bImpXer,#bPdf,#bPdfOwner,#bSvImp,#bWoImp,#bMvImp,#mvAdd,#bApOk,#bApNo,#apNote').forEach(x=>x.style.display='none');
   m.querySelectorAll('label.btn').forEach(l=>{ const f=l.querySelector('input[type=file]'); if(f&&f.id!=='fKmz') l.style.display='none'; });
   m.querySelectorAll('[data-ri],[data-af],[data-mri],[data-r],[data-zst],[data-ph]').forEach(x=>{ if(x.matches('input,select,textarea')) x.disabled=true; }); }
@@ -766,10 +767,16 @@ function render(){ document.body.style.overflow=''; const m=document.getElementB
   document.querySelectorAll('#nav .ng').forEach(g=>{ let x=g.nextElementSibling, any=false; while(x&&x.tagName==='BUTTON'){ if(!x.classList.contains('hidden')) any=true; x=x.nextElementSibling; } g.classList.toggle('hidden',!any); });
   if(!st.db){ m.innerHTML=needDb(); return; }
   if(st.ui.project && !canSee(st.ui.project)) st.ui.project='';
-  ({board:vBoard,portfolio:vBoard,dash:vCosts,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vCosts,wo:vWO,subs:vSubs,issues:vIssues,moves:vMoves})[st.tab](m); lockPage(m); issueBadge(); }
+  ({board:vBoard,portfolio:vBoard,dash:vCosts,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vCosts,wo:vWO,subs:vSubs,issues:vIssues,moves:vMoves})[st.tab](m); lockPage(m); dayLock(m); issueBadge(); }
+// اليومية المعتمدة مقفولة على مهندس الموقع: التعديل بعد ما مدير المشروع يرفضها أو يعيد فتحها
+function dayLocked(code,d){ return !!curUser()&&curRole()==='مهندس الموقع'&&!!code&&!!d&&dayStatus(code,d)==='معتمد'; }
+function dayLock(m){ if(st.tab!=='daily'||!dayLocked(st.ui.project,st.ui.date)) return; lockAll(m); const c=m.querySelector('#apCard'); if(c&&!c.querySelector('[data-daylock]')) c.insertAdjacentHTML('beforeend','<div class="warn" data-daylock="1">تقرير هذا اليوم معتمد، لذلك الإدخال مقفل حتى لا تتغير بيانات معتمدة. إذا احتاج تعديلًا، يرفضه مدير المشروع أو يعيد فتحه أولًا.</div>'); }
 // ---------- الدخول التجريبي والصلاحيات ----------
 function curUser(){ if(st.cloudMe) return st.cloudMe; if(!st.db||!st.loginAs) return null; return st.db.users.find(u=>str(u['اسم المستخدم'])===st.loginAs)||null; }
 function curRole(){ const u=curUser(); const r=u?(str(u['الدور'])||'عرض فقط'):'مدير النظام'; return ROLE_ALIAS[r]||r; }
+// أسماء الأدوار كما تظهر للمستخدم (القيمة المخزنة في قاعدة البيانات كما هي)
+const ROLE_LABEL={'المدير الفني':'مدير المكتب الفني','مكتب فني':'مهندس المكتب الفني بالموقع'};
+function roleLabel(r){ return ROLE_LABEL[r]||r; }
 function userList(k){ const u=curUser(); return u?str(u[k]).split(/[،,\s]+/).map(x=>x.trim()).filter(Boolean):[]; }
 function isDemo(code){ return /^DEMO-/.test(String(code||'')); }
 function allowedTabs(){ const all=[...document.querySelectorAll('#nav button')].map(b=>b.dataset.tab); const ut=userList('الشاشات'); const t0=ut.length?ut:ROLE_TABS[curRole()]; const t=t0?[...new Set(t0.map(x=>({dash:'reports',portfolio:'board'})[x]||x))]:t0; return (t?all.filter(x=>t.includes(x)):all).filter(x=>x!=='issues'||isHead()); }
@@ -2126,7 +2133,7 @@ function approvalCard(code,d){ const stt=dayStatus(code,d); const pend=pendingDa
 function bindApproval(code,d){ const ok=document.getElementById('bApOk'), no=document.getElementById('bApNo');
   const put=(stt)=>{ const note=(document.getElementById('apNote')||{}).value||''; if(stt==='مرفوض'&&!note.trim()){ alert('اكتب سبب الرفض.'); return; }
     st.db.dayApprove=st.db.dayApprove||[]; st.db.dayApprove.push({'كود المشروع':code,'التاريخ':d,'الحالة':stt,'المعتمد':st.user||(curUser()&&str(curUser()['الاسم']))||'','وقت الاعتماد':new Date().toLocaleString('sv-SE').slice(0,16),'ملاحظات':note});
-    logAct(stt==='معتمد'?'اعتماد':'رفض','اعتماد التقارير اليومية',code+' '+d+(note?' · '+note:'')); setDirty(true); render(); };
+    logAct(stt==='معتمد'?'اعتماد':'رفض','اعتماد التقارير اليومية',code+' '+d+(note?' · '+note:'')); setDirty(true); render(); toast((stt==='معتمد'?'تم اعتماد التقرير.':'تم رفض التقرير.')+' اضغط «حفظ» وانتظر رسالة نجاح الحفظ.'); };
   if(ok) ok.onclick=()=>put('معتمد'); if(no) no.onclick=()=>put('مرفوض'); bindSeen(document.getElementById('apCard'));
   document.querySelectorAll('[data-apd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); st.ui.date=a.dataset.apd; render(); }); }
 
@@ -2162,11 +2169,11 @@ function icCanPrep(code){ if(!curUser()) return true; return !!code&&canWrite('i
 function icCanApprove(code){ if(!curUser()) return true; const r=curRole(); return r==='مدير النظام'||(r==='مدير المشروع'&&canSee(code)); }
 function isTechDir(){ return !!curUser()&&curRole()==='المدير الفني'; }
 function seenRow(code,type,key){ return (st.db.techSeen||[]).filter(r=>str(r['كود المشروع'])===code&&str(r['النوع'])===type&&str(r['التاريخ / الشهر'])===key).pop()||null; }
-function seenLine(code,type,key){ const s=seenRow(code,type,key); return s?'<div class="muted">اطلع عليه المدير الفني: '+esc(str(s['الاسم']))+' ('+esc(str(s['الوقت']))+')'+(str(s['ملاحظات'])?' · '+esc(str(s['ملاحظات'])):'')+'</div>':''; }
+function seenLine(code,type,key){ const s=seenRow(code,type,key); return s?'<div class="muted">اطلع عليه مدير المكتب الفني: '+esc(str(s['الاسم']))+' ('+esc(str(s['الوقت']))+')'+(str(s['ملاحظات'])?' · '+esc(str(s['ملاحظات'])):'')+'</div>':''; }
 function seenButton(code,type,key){ if(!isTechDir()||seenRow(code,type,key)) return ''; return '<div class="row" style="margin-top:6px"><button class="btn primary" data-seen="'+esc(type)+'|'+esc(key)+'" data-seenp="'+esc(code)+'">تأكيد الاطلاع</button><span class="muted">تأكيد للعلم فقط، ولا يغيّر أي رقم.</span></div>'; }
 function bindSeen(root){ (root||document).querySelectorAll('[data-seen]').forEach(b=>b.onclick=()=>{ const [type,key]=b.dataset.seen.split('|'); const code=b.dataset.seenp;
   st.db.techSeen=st.db.techSeen||[]; st.db.techSeen.push({'كود المشروع':code,'النوع':type,'التاريخ / الشهر':key,'الاسم':st.user||(curUser()&&str(curUser()['الاسم']))||'','الوقت':icNow(),'ملاحظات':''});
-  logAct('اطلاع المدير الفني',type,code+' '+key); setDirty(true); render(); toast('تم تأكيد الاطلاع. اضغط «حفظ» لتسجيله.'); }); }
+  logAct('اطلاع مدير المكتب الفني',type,code+' '+key); setDirty(true); render(); toast('تم تأكيد الاطلاع. اضغط «حفظ» لتسجيله.'); }); }
 // سطور المستخلص المعروضة: كل بند له كمية في يوميات الشهر أو مسجل في المستخلص
 function icLines(code,ym){ const base=cdb(); const dq=monthDailyQty(base,code,ym); const R=icRows(code,ym); const byIt={}; R.forEach(r=>byIt[str(r['رقم البند'])]=r);
   const B={}; boqOf(code).forEach(b=>B[str(b['رقم البند'])]=b); const items=[...new Set(Object.keys(dq).concat(Object.keys(byIt)))].filter(Boolean);
@@ -2189,7 +2196,7 @@ function icCard(code){ if(!code) return '';
   const s=icSum(code,ym); const stt=s?(str(s['الحالة'])||'مسودة'):''; const L=icLines(code,ym); const T=icTotals(L);
   const prep=icCanPrep(code), appr=icCanApprove(code); const editable=prep&&(!stt||stt==='مسودة'||stt==='مرفوض'); const deciding=appr&&stt==='بانتظار الاعتماد';
   const notEnded=ymEnd(ym)>=today();
-  let h='<div class="card" id="icCard"><h2>المستخلص الداخلي الشهري</h2><p class="muted">يعدّه مهندس المكتب الفني لكل شهر، وكمية اليوميات تُحسب تلقائيًا من اليوميات المعتمدة. يقارن مدير المشروع الكميتين ويحدد الصحيحة لكل بند ثم يعتمد، ويؤكد المدير الفني الاطلاع بعده. الكمية المعتمدة هي المنفذ الرسمي للشهر في جدول الكميات والتكلفة والأداء الشهري. مستخلصات المالك منفصلة ولا تتأثر.</p>';
+  let h='<div class="card" id="icCard"><h2>المستخلص الداخلي الشهري</h2><p class="muted">يعدّه مهندس المكتب الفني بالموقع لكل شهر، وكمية اليوميات تُحسب تلقائيًا من اليوميات المعتمدة. يقارن مدير المشروع الكميتين ويحدد الصحيحة لكل بند ثم يعتمد، ويؤكد مدير المكتب الفني الاطلاع بعده. الكمية المعتمدة هي المنفذ الرسمي للشهر في جدول الكميات والتكلفة والأداء الشهري. مستخلصات المالك منفصلة ولا تتأثر.</p>';
   h+='<div class="row noprint"><label class="f">الشهر<input type="month" id="icM" value="'+esc(ym)+'"></label><button class="btn" id="icExp">تنزيل المستخلص (Excel)</button>'+(editable?'<label class="btn">استيراد كميات من Excel<input type="file" id="icImp" accept=".xlsx,.xls" hidden></label>':'')+'</div>';
   const badge=stt==='معتمد'?'<b class="pos">معتمد</b>':stt==='بانتظار الاعتماد'?'<b style="color:#b26a00">بانتظار اعتماد مدير المشروع</b>':stt==='مرفوض'?'<b class="neg">مرفوض</b>':stt==='مسودة'?'<b>مسودة</b>':'<b>لم يُعدّ بعد</b>';
   h+='<div class="'+(stt==='معتمد'?'info':stt==='مرفوض'?'warn':'muted')+'" style="margin:8px 0">المستخلص الداخلي '+(s?'رقم '+esc(str(s['رقم المستخلص الداخلي']))+' ':'')+'لشهر '+esc(ymName(ym))+': '+badge+
@@ -2211,10 +2218,10 @@ function icCard(code){ if(!code) return '';
         '<td class="n"><b>'+(apq==null?'-':fmt(apq,2))+'</b></td><td class="n">'+(apq==null?'-':fmt(apq*x.rate))+'</td><td class="n">'+fmt(cum,2)+'</td><td class="n '+(pct!=null&&pct>1+1e-9?'neg':'')+'">'+(pct==null?'-':fmt(pct*100,1)+'%')+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
   if(editable){ const have=new Set(L.map(x=>x.it)); const opts=boqOf(code).filter(b=>!have.has(str(b['رقم البند']))).map(b=>'<option value="'+esc(str(b['رقم البند']))+'">'+esc(str(b['رقم البند'])+' · '+str(b['وصف البند']).slice(0,60))+'</option>').join('');
     h+='<div class="row noprint" style="margin-top:8px">'+(opts?'<label class="f">إضافة بند<select id="icAdd"><option value="">اختر بندًا</option>'+opts+'</select></label>':'')+'<button class="btn" id="icFill">نسخ كميات اليوميات للخانات الفاضية</button><button class="btn primary" id="icSend">إرسال للاعتماد</button></div>'; }
-  if(deciding) h+='<div class="row noprint" style="margin-top:8px"><button class="btn" id="icAllC">اختيار كميات المستخلص للكل</button><button class="btn" id="icAllD">اختيار كميات اليوميات للكل</button></div><div class="row noprint" style="margin-top:6px"><button class="btn primary" id="icOk">اعتماد المستخلص الداخلي</button><input id="icNote" placeholder="ملاحظة (مطلوبة عند الرفض)" style="min-width:260px"><button class="btn" id="icNo">رفض وإرجاع للمكتب الفني</button></div>';
+  if(deciding) h+='<div class="row noprint" style="margin-top:8px"><button class="btn" id="icAllC">اختيار كميات المستخلص للكل</button><button class="btn" id="icAllD">اختيار كميات اليوميات للكل</button></div><div class="row noprint" style="margin-top:6px"><button class="btn primary" id="icOk">اعتماد المستخلص الداخلي</button><input id="icNote" placeholder="ملاحظة (مطلوبة عند الرفض)" style="min-width:260px"><button class="btn" id="icNo">رفض وإرجاع لمهندس المكتب الفني</button></div>';
   else if(stt==='بانتظار الاعتماد') h+='<div class="muted">المستخلص في انتظار اعتماد مدير المشروع'+(prep?'، ولا يمكن تعديله حتى يُعتمد أو يُرفض.':'.')+'</div>';
   if(appr&&stt==='معتمد') h+='<div class="row noprint" style="margin-top:8px"><input id="icNote" placeholder="سبب إعادة الفتح" style="min-width:260px"><button class="btn" id="icReopen">إعادة فتح المستخلص للتعديل</button></div>';
-  if(!prep&&!appr&&!isTechDir()&&!stt) h+='<div class="muted">يعدّه المكتب الفني أو مدير المشروع.</div>';
+  if(!prep&&!appr&&!isTechDir()&&!stt) h+='<div class="muted">يعدّه مهندس المكتب الفني بالموقع أو مدير المشروع.</div>';
   return h+'</div>'; }
 function icRecalcSum(code,ym){ const s=icSum(code,ym); if(!s) return; const T=icTotals(icLines(code,ym)); s['قيمة اليوميات']=Math.round(T.d*100)/100; s['قيمة المستخلص']=Math.round(T.c*100)/100; s['القيمة المعتمدة']=str(s['الحالة'])==='معتمد'?Math.round(T.a*100)/100:''; }
 function bindIC(code){ const ym=st.ui.icMonth; const el=document.getElementById('icCard'); if(!el) return;
@@ -2233,9 +2240,9 @@ function bindIC(code){ const ym=st.ui.icMonth; const el=document.getElementById(
     icLines(code,ym).forEach(x=>{ const r=icEnsureRow(code,ym,x); const src=ch[x.it]||'المستخلص'; r['كمية اليوميات']=x.dLive; r['المعتمد من']=src; const cq=icCertQty(r); r['الكمية المعتمدة']=src==='اليوميات'||cq==null?x.dLive:cq; if(src==='اليوميات') nd++; });
     s['الحالة']='معتمد'; s['المعتمد']=st.user||''; s['تاريخ الاعتماد']=icNow(); const note=(document.getElementById('icNote')||{}).value||''; if(note) s['ملاحظات']=note;
     logAct('اعتماد','المستخلصات الداخلية',code+' '+ym+(nd?' · '+nd+' بند بكمية اليوميات':'')); done('تم اعتماد المستخلص الداخلي. اضغط «حفظ» لتسجيله.'); };
-  const no=document.getElementById('icNo'); if(no) no.onclick=()=>{ const note=((document.getElementById('icNote')||{}).value||'').trim(); if(!note){ alert('اكتب سبب الرفض.'); return; } const s=icSum(code,ym); s['الحالة']='مرفوض'; s['ملاحظات']=note; logAct('رفض','المستخلصات الداخلية',code+' '+ym+' · '+note); done('تم رفض المستخلص وإرجاعه للمكتب الفني.'); };
+  const no=document.getElementById('icNo'); if(no) no.onclick=()=>{ const note=((document.getElementById('icNote')||{}).value||'').trim(); if(!note){ alert('اكتب سبب الرفض.'); return; } const s=icSum(code,ym); s['الحالة']='مرفوض'; s['ملاحظات']=note; logAct('رفض','المستخلصات الداخلية',code+' '+ym+' · '+note); done('تم رفض المستخلص وإرجاعه لمهندس المكتب الفني بالموقع. اضغط «حفظ» لتسجيله.'); };
   const ro=document.getElementById('icReopen'); if(ro) ro.onclick=()=>{ const note=((document.getElementById('icNote')||{}).value||'').trim(); if(!note){ alert('اكتب سبب إعادة الفتح.'); return; } if(!confirm('بعد إعادة الفتح يرجع منفذ هذا الشهر لكميات اليوميات المعتمدة حتى يُعتمد المستخلص مرة أخرى. هل تريد المتابعة؟')) return;
-    const s=icSum(code,ym); s['الحالة']='مسودة'; s['المعتمد']=''; s['تاريخ الاعتماد']=''; s['ملاحظات']='أعيد فتحه: '+note; icRows(code,ym).forEach(r=>{ r['المعتمد من']=''; r['الكمية المعتمدة']=''; }); logAct('إعادة فتح','المستخلصات الداخلية',code+' '+ym+' · '+note); done('تمت إعادة فتح المستخلص.'); };
+    const s=icSum(code,ym); s['الحالة']='مسودة'; s['المعتمد']=''; s['تاريخ الاعتماد']=''; s['ملاحظات']='أعيد فتحه: '+note; icRows(code,ym).forEach(r=>{ r['المعتمد من']=''; r['الكمية المعتمدة']=''; }); logAct('إعادة فتح','المستخلصات الداخلية',code+' '+ym+' · '+note); done('تمت إعادة فتح المستخلص. اضغط «حفظ» لتسجيله.'); };
   const ex=document.getElementById('icExp'); if(ex) ex.onclick=()=>{ const L=icLines(code,ym); const s=icSum(code,ym); const cols=['رقم البند','الوصف','الوحدة','سعر الوحدة','الكمية التعاقدية','المنفذ قبل الشهر','كمية اليوميات','كمية المستخلص','المعتمد من','الكمية المعتمدة','قيمة المعتمد'];
     const rows=L.map(x=>({'رقم البند':x.it,'الوصف':x.desc,'الوحدة':x.unit,'سعر الوحدة':x.rate,'الكمية التعاقدية':x.cq,'المنفذ قبل الشهر':x.prev,'كمية اليوميات':x.dSnap!=null?x.dSnap:x.dLive,'كمية المستخلص':x.cert==null?'':x.cert,'المعتمد من':x.src,'الكمية المعتمدة':x.ap==null?'':x.ap,'قيمة المعتمد':x.ap==null?'':Math.round(x.ap*x.rate*100)/100}));
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,styledSheet(cols,rows),'المستخلص الداخلي'); XLSX.utils.book_append_sheet(wb,styledSheet(['البيان','القيمة'],[{'البيان':'المشروع','القيمة':code},{'البيان':'الشهر','القيمة':ym},{'البيان':'رقم المستخلص الداخلي','القيمة':s?str(s['رقم المستخلص الداخلي']):''},{'البيان':'الحالة','القيمة':s?str(s['الحالة']):'لم يُعدّ'},{'البيان':'أعده','القيمة':s?str(s['أعده']):''},{'البيان':'اعتمده','القيمة':s?str(s['المعتمد']):''}]),'البيانات'); downloadWb(wb,'مستخلص_داخلي_'+code+'_'+ym+'.xlsx'); };
@@ -2287,7 +2294,7 @@ function rbMonthly(c,d,I){ const R=monthlyPerf(c,d); const rows=R.rows.slice(-12
   const hasPlan=rows.some(x=>x.plan!=null);
   return '<div class="sec"><h3>الأداء الشهري (المستخلصات الداخلية)</h3><div class="bd"><div class="lg"><span><i style="background:#0e7c86"></i>مستخلص داخلي معتمد</span><span><i style="background:#d9a13b"></i>بانتظار اعتماد مدير المشروع</span><span><i style="background:#9fc3c7"></i>من اليوميات المعتمدة (لم يُعتمد مستخلصه)</span>'+(hasPlan?'<span><i style="background:#1F3864;height:3px"></i>المخطط الشهري</span>':'')+'</div>'+svg+
     '<table class="t"><thead><tr><th>الشهر</th><th>المنفذ في الشهر</th>'+(hasPlan?'<th>المخطط في الشهر</th>':'')+'<th>المنفذ التراكمي</th><th>من قيمة العقد</th><th>المستخلص الداخلي</th></tr></thead><tbody>'+
-    rows.slice().reverse().map(x=>'<tr><td>'+esc(ymName(x.ym))+'</td><td class="n">'+fmt(x.v)+'</td>'+(hasPlan?'<td class="n">'+(x.plan==null?'-':fmt(x.plan))+'</td>':'')+'<td class="n">'+fmt(x.cum)+'</td><td class="n">'+(bac?fmt(x.cum/bac*100,2)+'%':'-')+'</td><td>'+(x.st?esc(x.st)+(x.st==='معتمد'&&seenRow(c,'مستخلص داخلي',x.ym)?' · اطلع المدير الفني':''):'<span class="muted">لم يُعدّ</span>')+'</td></tr>').join('')+'</tbody></table>'+
+    rows.slice().reverse().map(x=>'<tr><td>'+esc(ymName(x.ym))+'</td><td class="n">'+fmt(x.v)+'</td>'+(hasPlan?'<td class="n">'+(x.plan==null?'-':fmt(x.plan))+'</td>':'')+'<td class="n">'+fmt(x.cum)+'</td><td class="n">'+(bac?fmt(x.cum/bac*100,2)+'%':'-')+'</td><td>'+(x.st?esc(x.st)+(x.st==='معتمد'&&seenRow(c,'مستخلص داخلي',x.ym)?' · اطلع مدير المكتب الفني':''):'<span class="muted">لم يُعدّ</span>')+'</td></tr>').join('')+'</tbody></table>'+
     (R.opening?'<p class="muted">الرصيد الافتتاحي قبل أول شهر مسجل ('+fmt(R.opening)+') داخل في التراكمي ولا يظهر في أعمدة الشهور.</p>':'')+'</div></div>'; }
 
 // ---------- حركة المعدات (إدارة الحركة) ----------
@@ -3106,9 +3113,11 @@ async function load(){
   st.cloudMe = { 'اسم المستخدم': me.email, 'الاسم': me.name||me.email, 'الدور': me.role, 'صلاحية الرواتب': payWrite(me)?'تعديل':(payRead(me)?'قراءة':'لا'), 'المشاريع المسموحة': me.projects, 'الشاشات': me.tabs||'', 'مشاريع اللوحة': me.board_projects||'', 'اعتماد مؤقت': me.approve_temp?'نعم':'', 'ينتهي': me.expires_at||'', 'الحالة':'نشط' };
   st.user = me.name || me.email;
   const db = emptyDb(); S.ids = new Map(); S.snap = new Map();
-  let recs; try{ recs = await getAll('records', 'select=id,sheet,data,version&sheet=neq.log&order=id'); HAS_VER = true; }
+  let recs; try{ recs = await getAll('records', 'select=id,sheet,data,version,updated_at&sheet=neq.log&order=id'); HAS_VER = true; }
   catch(e){ if(!/version/.test(e.message)) throw e; HAS_VER = false; recs = await getAll('records', 'select=id,sheet,data&sheet=neq.log&order=id'); }
   recs.forEach(r=>{ if(!db[r.sheet] || r.sheet==='users') return; const row = normRow(r.data, SCHEMA[r.sheet].cols); db[r.sheet].push(row); S.ids.set(row, r.id); S.snap.set(r.id, { sheet:r.sheet, json: JSON.stringify(row), v: r.version }); });
+  // حالات اعتماد اليومية بالترتيب الزمني (المعرّفات عشوائية، فآخر حالة = آخر سطر اتسجل)
+  { const at=new Map(recs.filter(r=>r.sheet==='dayApprove').map(r=>[r.id,String(r.updated_at||'')])); db.dayApprove.sort((a,b)=>(at.get(S.ids.get(a))||'').localeCompare(at.get(S.ids.get(b))||'')); }
   S.memSnap = new Map();
   if(['مدير النظام','الإدارة التنفيذية','المدير الفني'].includes(normRole(me.role))){
     const mem = await getAll('members','select=*&order=email');
@@ -3298,7 +3307,7 @@ async function start(){
 function afterLogin(){
   const role=st.cloudMe['الدور'], admin=role==='مدير النظام', pw=S.me&&payWrite(S.me);
   const f=document.querySelector('header .files');
-  f.innerHTML='<span class="pill">'+esc(st.cloudMe['الاسم'])+' · '+esc(role)+'</span>'+(admin?'<button class="btn" id="bUpX">رفع قاعدة إكسل</button>':'')+(S.me&&payBook(S.me)?'<a class="btn" id="bPayBook" href="payroll.html" target="_blank" rel="noopener">نظام الرواتب الكامل</a>':'')+(admin&&HAS_VER?'<button class="btn" id="bAudit">السجل والنسخ الاحتياطية</button>':'')+'<button class="btn" id="bExportX">تنزيل نسخة إكسل</button>'+(!['عرض فقط','الإدارة التنفيذية','الموارد البشرية'].includes(role)?'<button class="btn primary" id="bSave">حفظ</button>':'')+'<button class="btn" id="bPw">تغيير كلمة السر</button><button class="btn" id="bOut">خروج</button>';
+  f.innerHTML='<span class="pill">'+esc(st.cloudMe['الاسم'])+' · '+esc(roleLabel(role))+'</span>'+(admin?'<button class="btn" id="bUpX">رفع قاعدة إكسل</button>':'')+(S.me&&payBook(S.me)?'<a class="btn" id="bPayBook" href="payroll.html" target="_blank" rel="noopener">نظام الرواتب الكامل</a>':'')+(admin&&HAS_VER?'<button class="btn" id="bAudit">السجل والنسخ الاحتياطية</button>':'')+'<button class="btn" id="bExportX">تنزيل نسخة إكسل</button>'+(!['عرض فقط','الإدارة التنفيذية','الموارد البشرية'].includes(role)?'<button class="btn primary" id="bSave">حفظ</button>':'')+'<button class="btn" id="bPw">تغيير كلمة السر</button><button class="btn" id="bOut">خروج</button>';
   if(document.getElementById('bUpX')) document.getElementById('bUpX').onclick=window.cloudImportExcel;
   if(document.getElementById('bUpP')) document.getElementById('bUpP').onclick=window.cloudUploadPayroll;
   if(document.getElementById('bDlP')) document.getElementById('bDlP').onclick=window.cloudDownloadPayroll;

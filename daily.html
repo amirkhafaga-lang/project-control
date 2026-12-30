@@ -153,10 +153,10 @@ function canSee(code){
 }
 function canApprove(){return role()==='مدير النظام'||(role()==='مدير المشروع'&&canSee(model.project))||(!!me?.approve_temp&&canSee(model.project))}
 function approvalFrom(){const x=(refs.settings||[]).find(r=>str(r.data['المفتاح'])==='daily_approval_from');return x&&str(x.data['القيمة'])?str(x.data['القيمة']).slice(0,10):'2026-12-28'}
-function wrapRecord(r){return{key:uid(),id:r.id||null,version:r.version??null,sheet:r.sheet,data:clone(r.data),original:JSON.stringify(r.data)}}
+function wrapRecord(r){return{key:uid(),id:r.id||null,version:r.version??null,at:r.updated_at||'',sheet:r.sheet,data:clone(r.data),original:JSON.stringify(r.data)}}
 function newRow(sheet,data){return{key:uid(),id:null,version:null,sheet,data:clone(data),original:null}}
 function rowsFor(sheet,project,date){return(allDay[sheet]||[]).filter(r=>str(r.data['كود المشروع'])===project&&str(r.data[sheet==='supplies'?'تاريخ التوريد':'التاريخ']).slice(0,10)===date)}
-function approvalRows(project,date){return rowsFor('dayApprove',project,date)}
+function approvalRows(project,date){return rowsFor('dayApprove',project,date).slice().sort((a,b)=>(a.id&&b.id?String(a.at).localeCompare(String(b.at)):(a.id?-1:b.id?1:0)))}
 function reportStatus(project,date){
   const a=approvalRows(project,date),last=a[a.length-1],st=last?str(last.data['الحالة']):'';
   const has=['dayActs','labor','equipLog','matLog','expenses','safety'].some(k=>rowsFor(k,project,date).length);
@@ -205,7 +205,7 @@ async function loadData(){
   if(me.expires_at&&new Date(me.expires_at)<=new Date())throw new Error('انتهت صلاحية الدخول المؤقت. تواصل مع مدير النظام.');
   if(!canUseDaily())throw new Error('صلاحيتك الحالية لا تشمل صفحة اليومية.');
   const sheets=[...REF_SHEETS,...DAY_SHEETS];
-  const recs=await getAll('records','select=id,sheet,data,version&sheet=in.('+sheets.join(',')+')&order=id');
+  const recs=await getAll('records','select=id,sheet,data,version,updated_at&sheet=in.('+sheets.join(',')+')&order=id');
   refs={};allDay={};REF_SHEETS.forEach(k=>refs[k]=[]);DAY_SHEETS.forEach(k=>allDay[k]=[]);
   recs.forEach(r=>{const w=wrapRecord(r);if(refs[r.sheet])refs[r.sheet].push(w);if(allDay[r.sheet])allDay[r.sheet].push(w)});
   try{employees=await getAll('emp_directory','select=*&order=emp_no')}catch(e){employees=[]}
@@ -281,7 +281,7 @@ function render(){
   if(!model)return;
   fillDatalists(model.project);
   $('reportStatus').textContent=reportStatus(model.project,model.date);
-  $('userLine').textContent=(me?.name||me?.email||'')+' · '+role();
+  $('userLine').textContent=(me?.name||me?.email||'')+' · '+({'المدير الفني':'مدير المكتب الفني','مكتب فني':'مهندس المكتب الفني بالموقع'}[role()]||role());
   const locked=reportStatus(model.project,model.date)==='معتمد';
   const counts={acts:model.activities.length,labor:model.activities.reduce((s,a)=>s+a.labor.reduce((x,r)=>x+(num(r.data['العدد'])||1),0),0),equip:model.activities.reduce((s,a)=>s+a.equipment.length,0),photos:model.activities.reduce((s,a)=>s+a.photos.length,0)};
   const errors=validate(false);
