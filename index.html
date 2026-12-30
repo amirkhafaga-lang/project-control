@@ -761,7 +761,7 @@ function lockAll(m){
   m.querySelectorAll('[data-del],[data-delact],[data-mdel],[data-mvdel],[data-add],#bAddAct,#bCopy,#bImpBoq,#bImpDaily,#bImpXer,#bPdf,#bPdfOwner,#bSvImp,#bWoImp,#bMvImp,#mvAdd,#bApOk,#bApNo,#apNote').forEach(x=>x.style.display='none');
   m.querySelectorAll('label.btn').forEach(l=>{ const f=l.querySelector('input[type=file]'); if(f&&f.id!=='fKmz') l.style.display='none'; });
   m.querySelectorAll('[data-ri],[data-af],[data-mri],[data-r],[data-zst],[data-ph]').forEach(x=>{ if(x.matches('input,select,textarea')) x.disabled=true; }); }
-function render(){ document.body.style.overflow=''; const m=document.getElementById('main'); userSelect(); if(st.tab==='dash'){ st.tab='reports'; st.ui.repTab='month'; } if(st.tab==='portfolio'){ st.tab='board'; RB.tab='cmp'; } const tabs=allowedTabs();
+function render(){ setTimeout(dkAutoLive,0); document.body.style.overflow=''; const m=document.getElementById('main'); userSelect(); if(st.tab==='dash'){ st.tab='reports'; st.ui.repTab='month'; } if(st.tab==='portfolio'){ st.tab='board'; RB.tab='cmp'; } const tabs=allowedTabs();
   document.querySelectorAll('#nav button').forEach(b=>{ b.classList.toggle('hidden',!tabs.includes(b.dataset.tab)); });
   if(!tabs.includes(st.tab)) st.tab=tabs[0]||'daily';
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===st.tab));
@@ -1739,8 +1739,8 @@ function dkShow(i,instant){ const sg=document.getElementById('dkStage'); if(!sg)
   if(old){ old.classList.remove('on'); old.classList.add('out'); setTimeout(()=>old.remove(),DK_RM()||instant?0:650); }
   requestAnimationFrame(()=>{ el.classList.add('on'); dkAnimate(el); }); dkPhotos(el);
   document.getElementById('dkCnt').textContent=(DK.i+1)+' / '+DK.slides.length; if(DK.play) dkTimer(); }
-function dkTimer(){ clearTimeout(DK.t); DK.t=setTimeout(async()=>{ if(DK.i===DK.slides.length-1&&!DK.loop){ dkAction('play'); return; } if(DK.i===DK.slides.length-1&&DK.mode==='office') await dkRefresh(); dkGo(1); },DK.dur*1000); }
-async function dkRefresh(){ try{ if(window.cloudRefresh&&!st.dirty){ const last=DK.lastFetch||0; if(Date.now()-last>10*60*1000){ DK.lastFetch=Date.now(); await window.cloudRefresh(); } } }catch(e){} const keep=DK.i; DK.snap=dkSnapshot(today(),DK.codes); DK.slides=dkSlides(DK.snap); DK.i=Math.min(keep,DK.slides.length-1); }
+function dkTimer(){ clearTimeout(DK.t); DK.t=setTimeout(async()=>{ if(DK.i===DK.slides.length-1&&!DK.loop){ dkAction('play'); return; } if(DK.i===DK.slides.length-1&&(DK.mode==='office'||DK._auto)) await dkRefresh(); dkGo(1); },DK.dur*1000); }
+async function dkRefresh(){ try{ if(window.cloudRefresh&&!st.dirty){ const last=DK.lastFetch||0; if(Date.now()-last>(DK._auto?3:10)*60*1000){ DK.lastFetch=Date.now(); await window.cloudRefresh(); } } }catch(e){} const keep=DK.i; DK.snap=dkSnapshot(today(),DK.codes); DK.slides=dkSlides(DK.snap); DK.i=Math.min(keep,DK.slides.length-1); }
 function dkGo(n){ dkShow(DK.i+n); }
 function dkKey(e){ if(!document.getElementById('dk')) return; if(['INPUT','SELECT'].includes((e.target||{}).tagName)) return;
   if(e.key==='ArrowLeft'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); dkGo(1); } else if(e.key==='ArrowRight'||e.key==='PageUp'){ e.preventDefault(); dkGo(-1); }
@@ -1777,6 +1777,10 @@ async function dkRender(html,ctx){ const wrap=document.createElement('div'); wra
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:1920px;height:1080px;position:relative"><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style>'+xhtml+'</div></foreignObject></svg>';
   const img=new Image(); img.decoding='sync'; const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('تعذّر رسم الشريحة')); img.src=url; }); ctx.fillStyle='#f4f7fa'; ctx.fillRect(0,0,1920,1080); ctx.drawImage(img,0,0,1920,1080); }
+function dkDetailedVideo(){ if(!st.db) return; DK.mode='detailed'; openDeck(); setTimeout(()=>dkVideo(),400); }
+function dkLiveUrl(){ return location.origin+location.pathname+'#deck'; }
+async function dkCopyLive(){ const u=dkLiveUrl(); try{ await navigator.clipboard.writeText(u); toast('تم نسخ رابط العرض المباشر: '+u); }catch(e){ prompt('انسخ رابط العرض المباشر:',u); } }
+function dkAutoLive(){ if(DK._auto||!st.db||!/^#deck/.test(location.hash)) return; DK._auto=true; setTimeout(()=>{ DK.mode='detailed'; DK.loop=true; openDeck(); const l=document.getElementById('dkLoop'); if(l) l.checked=true; if(!DK.play) dkAction('play'); },500); }
 function dkVideoType(){ const T=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm']; return window.MediaRecorder?T.find(t=>MediaRecorder.isTypeSupported(t)):null; }
 async function dkVideo(){ const type=dkVideoType(); if(!type){ dkMsg('هذا المتصفح لا يدعم تسجيل الفيديو. استخدم Edge أو Chrome على الكمبيوتر.',7000); return; }
   if(!/mp4/.test(type)&&!confirm('هذا المتصفح لا يسجّل MP4 مباشرة، وسيكون الفيديو بصيغة WebM (تعمل في Chrome وEdge وVLC). هل تريد المتابعة؟')) return;
@@ -1790,7 +1794,7 @@ async function dkVideo(){ const type=dkVideoType(); if(!type){ dkMsg('هذا ا�
         cx.globalAlpha=1; cx.drawImage(frames[k],0,0); if(k>0&&lt<fade&&!DK_RM()){ cx.globalAlpha=1-lt/fade; cx.drawImage(frames[k-1],0,0); cx.globalAlpha=1; }
         msg.textContent='جارٍ تسجيل الفيديو: '+Math.floor(t)+' من '+total+' ثانية · أبقِ هذه النافذة ظاهرة حتى ينتهي التسجيل'; requestAnimationFrame(tick); }; tick(); });
     rec.stop(); await stopped; const blob=new Blob(chunks,{type:type.split(';')[0]}); if(!blob.size) throw new Error('الفيديو فارغ');
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='العرض_التنفيذي_'+DK.snap.d+(/mp4/.test(type)?'.mp4':'.webm'); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },5000);
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(DK.mode==='detailed'?'المتابعة_التفصيلية_':'العرض_التنفيذي_')+DK.snap.d+(/mp4/.test(type)?'.mp4':'.webm'); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },5000);
     msg.textContent='تم تجهيز الفيديو ('+fmt(blob.size/1048576,1)+' ميجابايت، '+total+' ثانية) وبدأ التنزيل.'; setTimeout(()=>msg.remove(),6000);
   }catch(e){ msg.textContent='تعذّر تصدير الفيديو: '+e.message; setTimeout(()=>msg.remove(),8000); } }
 async function dkPptx(){ const msg=dkMsg('جارٍ تجهيز ملف PowerPoint...',0);
@@ -1804,7 +1808,7 @@ function vBoard(m){ const d=st.ui.pfDate||today(); const BP=userList('مشاري
   const C=rbCosts(d); const tabs=[['overview','نظرة عامة']].concat(Is.filter(I=>!BP.length||BP.includes(I.c)).map(I=>['p:'+I.c,({'JED-KAR':'طريق الملك عبدالعزيز (18683)','MED-GHR':'واجهة الغروب','MED-PSR':'طريق الأمير سلطان (44077)','TBK-WTR':'مياه تبوك (601250143)','DBA-SWR':'صرف ضباء (601250198)','JED-SWR':'خطوط جدة (401250025)','JED-BRM':'الدفاع الجوي — البريمان'})[I.c]||I.name.slice(0,26)])).concat(BP.length?[]:[['exp','المصروفات'],['sup','التوريدات والمخزون'],['cmp','مقارنة المشاريع وآخر الإدخالات']]);
   RB.lim=BP;
   if(!tabs.some(t=>t[0]===RB.tab)) RB.tab='overview';
-  let h='<div class="rb"><div class="rbtop"><div><h2>لوحة متابعة المشاريع</h2><div class="sub">مشاريع إثمار للمقاولات · عرض موحد للمكتب الرئيسي</div></div><div class="sp"></div><span class="pill">حتى <input type="date" id="rbD" value="'+d+'" style="border:0;border-radius:6px;padding:2px 4px"></span><button class="btn noprint" onclick="openDeck()" style="background:#0e7c86;color:#fff;border-color:#0e7c86;font-weight:600">▶ عرض ملخص المشاريع</button><button class="btn noprint" onclick="window.print()">طباعة / PDF</button></div><div class="rbtabs">'+tabs.map(t=>'<button class="rbtab'+(t[0]===RB.tab?' on':'')+'" data-rbt="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>';
+  let h='<div class="rb"><div class="rbtop"><div><h2>لوحة متابعة المشاريع</h2><div class="sub">مشاريع إثمار للمقاولات · عرض موحد للمكتب الرئيسي</div></div><div class="sp"></div><span class="pill">حتى <input type="date" id="rbD" value="'+d+'" style="border:0;border-radius:6px;padding:2px 4px"></span><button class="btn noprint" onclick="openDeck()" style="background:#0e7c86;color:#fff;border-color:#0e7c86;font-weight:600">▶ عرض ملخص المشاريع</button><button class="btn noprint" onclick="dkDetailedVideo()" title="يسجّل فيديو العرض التفصيلي بأرقام هذه اللحظة من الموقع">⬇ تنزيل الفيديو المفصل</button><button class="btn noprint" onclick="dkCopyLive()" title="رابط يفتح العرض التفصيلي مباشرة ومحدّثًا لأي مستخدم له حساب">🔗 رابط العرض المباشر</button><button class="btn noprint" onclick="window.print()">طباعة / PDF</button></div><div class="rbtabs">'+tabs.map(t=>'<button class="rbtab'+(t[0]===RB.tab?' on':'')+'" data-rbt="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>';
   if(RB.tab==='cmp') h+='<div id="rbCmp"></div>'; else if(RB.tab==='overview') h+=rbOverview(d,Is,C); else if(RB.tab==='exp') h+=rbExpenses(d,Is,C); else if(RB.tab==='sup') h+=rbSupplies(d,Is); else { const I=Is.find(x=>'p:'+x.c===RB.tab); h+=rbProject(I.c,d,I,C); }
   m.innerHTML=h+'</div>';
   if(RB.tab==='cmp'){ const cm=document.getElementById('rbCmp'); if(cm) vPortfolio(cm); }
