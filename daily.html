@@ -151,7 +151,7 @@ function canSee(code){
   const p=str(me?.projects);if(!p||p==='الكل')return true;
   return p.split(/[،,\s]+/).filter(Boolean).includes(code);
 }
-function canApprove(){return ['مدير النظام','المدير الفني'].includes(role())||(role()==='مدير المشروع'&&canSee(model.project))||(!!me?.approve_temp&&canSee(model.project))}
+function canApprove(){return role()==='مدير النظام'||(role()==='مدير المشروع'&&canSee(model.project))||(!!me?.approve_temp&&canSee(model.project))}
 function approvalFrom(){const x=(refs.settings||[]).find(r=>str(r.data['المفتاح'])==='daily_approval_from');return x&&str(x.data['القيمة'])?str(x.data['القيمة']).slice(0,10):'2026-12-28'}
 function wrapRecord(r){return{key:uid(),id:r.id||null,version:r.version??null,sheet:r.sheet,data:clone(r.data),original:JSON.stringify(r.data)}}
 function newRow(sheet,data){return{key:uid(),id:null,version:null,sheet,data:clone(data),original:null}}
