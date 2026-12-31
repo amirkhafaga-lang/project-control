@@ -3090,8 +3090,19 @@ async function api(path, opts={}){
   if(opts.raw) return r;
   const tx = await r.text(); return tx ? JSON.parse(tx) : null;
 }
+// تحميل كل الصفحات: أول صفحة تعرّفنا العدد الكلي، وباقي الصفحات تتحمّل مع بعض بالتوازي بدل واحدة ورا التانية
 async function getAll(table, query){
-  const out=[]; for(let off=0;;off+=1000){ const rows = await api('/rest/v1/'+table+'?'+query+'&limit=1000&offset='+off); out.push(...rows); if(rows.length<1000) break; } return out;
+  const P=1000, url=off=>'/rest/v1/'+table+'?'+query+'&limit='+P+'&offset='+off;
+  const r0 = await api(url(0), { raw:true, headers:{ 'Prefer':'count=exact' } });
+  const first = JSON.parse((await r0.text())||'[]'); const cr = r0.headers.get('content-range')||''; const total = +(cr.split('/')[1]||0);
+  if(first.length<P || !(total>P)){ if(first.length<P) return first; const out=first.slice(); for(let off=P;;off+=P){ const rows=await api(url(off)); out.push(...rows); if(rows.length<P) break; } return out; }
+  const offs=[]; for(let off=P; off<total; off+=P) offs.push(off);
+  const pages=new Array(offs.length); let k=0;
+  await Promise.all(Array.from({length:Math.min(6,offs.length)},async()=>{ while(k<offs.length){ const i=k++; pages[i]=await api(url(offs[i])); } }));
+  const out=first.slice(); pages.forEach(p=>out.push(...p));
+  // لو اتضاف سطر أثناء التحميل: نكمّل من آخر صفحة
+  if(out.length>=total && pages.length && pages[pages.length-1].length===P){ for(let off=offs[offs.length-1]+P;;off+=P){ const rows=await api(url(off)); out.push(...rows); if(rows.length<P) break; } }
+  return out;
 }
 
 // ---------- شاشة الدخول ----------
@@ -3118,25 +3129,31 @@ async function load(){
   st.cloudMe = { 'اسم المستخدم': me.email, 'الاسم': me.name||me.email, 'الدور': me.role, 'صلاحية الرواتب': payWrite(me)?'تعديل':(payRead(me)?'قراءة':'لا'), 'المشاريع المسموحة': me.projects, 'الشاشات': me.tabs||'', 'مشاريع اللوحة': me.board_projects||'', 'اعتماد مؤقت': me.approve_temp?'نعم':'', 'ينتهي': me.expires_at||'', 'الحالة':'نشط' };
   st.user = me.name || me.email;
   const db = emptyDb(); S.ids = new Map(); S.snap = new Map();
+  const isMgr = ['مدير النظام','الإدارة التنفيذية','المدير الفني'].includes(normRole(me.role));
+  const pMem = isMgr ? getAll('members','select=*&order=email') : null; if(pMem) pMem.catch(()=>{});
+  const pSet = api('/rest/v1/payroll_settings?select=data&key=eq.rows'); pSet.catch(()=>{});
+  const pEmps = payRead(me) ? getAll('payroll_employees','select=data&order=emp_no') : null; if(pEmps) pEmps.catch(()=>{});
+  const pRuns = payRead(me) ? getAll('payroll_runs','select=data&order=month') : null; if(pRuns) pRuns.catch(()=>{});
+  const pDir = payRead(me) ? null : getAll('emp_directory','select=*&order=emp_no'); if(pDir) pDir.catch(()=>{});
   let recs; try{ recs = await getAll('records', 'select=id,sheet,data,version,updated_at&sheet=neq.log&order=id'); HAS_VER = true; }
   catch(e){ if(!/version/.test(e.message)) throw e; HAS_VER = false; recs = await getAll('records', 'select=id,sheet,data&sheet=neq.log&order=id'); }
   recs.forEach(r=>{ if(!db[r.sheet] || r.sheet==='users') return; const row = normRow(r.data, SCHEMA[r.sheet].cols); db[r.sheet].push(row); S.ids.set(row, r.id); S.snap.set(r.id, { sheet:r.sheet, json: JSON.stringify(row), v: r.version }); });
   // حالات اعتماد اليومية بالترتيب الزمني (المعرّفات عشوائية، فآخر حالة = آخر سطر اتسجل)
   { const at=new Map(recs.filter(r=>r.sheet==='dayApprove').map(r=>[r.id,String(r.updated_at||'')])); db.dayApprove.sort((a,b)=>(at.get(S.ids.get(a))||'').localeCompare(at.get(S.ids.get(b))||'')); }
   S.memSnap = new Map();
-  if(['مدير النظام','الإدارة التنفيذية','المدير الفني'].includes(normRole(me.role))){
-    const mem = await getAll('members','select=*&order=email');
+  if(isMgr){
+    const mem = await pMem;
     db.users = mem.map(m=>{ const row={'اسم المستخدم':m.email,'الرقم الوظيفي':m.emp_no||'','الاسم':m.name||'','البريد الإلكتروني':m.email,'الدور':normRole(m.role),'المشاريع المسموحة':m.projects,'صلاحية الرواتب':m.payroll||'لا','الحالة':m.active?'نشط':'موقوف','ملاحظات':m.notes||''}; S.memSnap.set(m.email, JSON.stringify(row)); return row; });
   } else db.users = [];
   st.db = db; st.dbName = 'الموقع'; st.extraSheets = {};
   // الرواتب
-  const setRows = await api('/rest/v1/payroll_settings?select=data&key=eq.rows'); const Sset = E.payrollSettings((setRows[0]&&setRows[0].data)||[]);
+  const setRows = await pSet; const Sset = E.payrollSettings((setRows[0]&&setRows[0].data)||[]);
   if(payRead(me)){
-    const emps = (await getAll('payroll_employees','select=data&order=emp_no')).map(x=>x.data);
-    const runs = (await getAll('payroll_runs','select=data&order=month')).map(x=>x.data);
+    const emps = (await pEmps).map(x=>x.data);
+    const runs = (await pRuns).map(x=>x.data);
     st.pay = emps.length ? { employees: emps, runRows: runs, S: Sset, projects: [] } : null; st.payName = 'الموقع';
   } else {
-    const dir = await getAll('emp_directory','select=*&order=emp_no');
+    const dir = await pDir;
     st.pay = { employees: dir.map(d=>({'الرقم الوظيفي':d.emp_no,'اسم الموظف':d.name,'المهنة':d.job,'كود المشروع':d.project_code})), runRows: [], S: Sset, projects: [], limited: true };
     if(me.payroll==='ملخص' || normRole(me.role)==='المدير الفني'){ try{ st.pay.summary = await api('/rest/v1/rpc/pc_payroll_summary',{method:'POST',json:{}}) || []; }catch(e){ st.pay.summary = null; } }
   }

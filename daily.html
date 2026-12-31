@@ -139,7 +139,15 @@ async function api(path,opts={}){
   const tx=await r.text();return tx?JSON.parse(tx):null;
 }
 async function getAll(table,query){
-  const out=[];for(let off=0;;off+=1000){const rows=await api('/rest/v1/'+table+'?'+query+'&limit=1000&offset='+off);out.push(...rows);if(rows.length<1000)break}return out;
+  const P=1000,url=off=>'/rest/v1/'+table+'?'+query+'&limit='+P+'&offset='+off;
+  const r0=await api(url(0),{raw:true,headers:{Prefer:'count=exact'}});const first=JSON.parse((await r0.text())||'[]');const total=+((r0.headers.get('content-range')||'').split('/')[1]||0);
+  if(first.length<P)return first;
+  if(!(total>P)){const out=first.slice();for(let off=P;;off+=P){const rows=await api(url(off));out.push(...rows);if(rows.length<P)break}return out}
+  const offs=[];for(let off=P;off<total;off+=P)offs.push(off);const pages=new Array(offs.length);let k=0;
+  await Promise.all(Array.from({length:Math.min(6,offs.length)},async()=>{while(k<offs.length){const i=k++;pages[i]=await api(url(offs[i]))}}));
+  const out=first.slice();pages.forEach(p=>out.push(...p));
+  if(pages.length&&pages[pages.length-1].length===P){for(let off=offs[offs.length-1]+P;;off+=P){const rows=await api(url(off));out.push(...rows);if(rows.length<P)break}}
+  return out;
 }
 function role(){return ROLE_ALIAS[me?.role]||me?.role||'عرض فقط'}
 function canUseDaily(){
@@ -207,10 +215,11 @@ async function loadData(){
   if(me.expires_at&&new Date(me.expires_at)<=new Date())throw new Error('انتهت صلاحية الدخول المؤقت. تواصل مع مدير النظام.');
   if(!canUseDaily())throw new Error('صلاحيتك الحالية لا تشمل صفحة اليومية.');
   const sheets=[...REF_SHEETS,...DAY_SHEETS];
+  const pEmp=getAll('emp_directory','select=*&order=emp_no');pEmp.catch(()=>{});
   const recs=await getAll('records','select=id,sheet,data,version,updated_at&sheet=in.('+sheets.join(',')+')&order=id');
   refs={};allDay={};REF_SHEETS.forEach(k=>refs[k]=[]);DAY_SHEETS.forEach(k=>allDay[k]=[]);
   recs.forEach(r=>{const w=wrapRecord(r);if(refs[r.sheet])refs[r.sheet].push(w);if(allDay[r.sheet])allDay[r.sheet].push(w)});
-  try{employees=await getAll('emp_directory','select=*&order=emp_no')}catch(e){employees=[]}
+  try{employees=await pEmp}catch(e){employees=[]}
   snapshot();
 }
 function projects(){return(refs.projects||[]).map(r=>r.data).filter(p=>canSee(str(p['كود المشروع']))&&!/^DEMO-/.test(str(p['كود المشروع'])))}
