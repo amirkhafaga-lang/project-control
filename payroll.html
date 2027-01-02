@@ -17,6 +17,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 header{background:var(--top);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 header h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}
 header .co{color:#b8c2ca;font-size:14px}
+header .pcr{color:#9fb0bd;font-size:12px;margin-top:2px}
+.pcfoot{text-align:center;font-size:12px;color:#6b7680;padding:14px 8px 18px;border-top:1px solid #dde3e8;margin-top:24px}
 header .grow{flex:1}
 header label.m{display:flex;align-items:center;gap:6px;font-size:14px;color:#cfd6dc}
 header input#who{background:#1f262c;border:1px solid #3a444d;color:#fff;border-radius:6px;padding:6px 8px;min-height:40px;font-size:16px;width:9em}
@@ -92,7 +94,7 @@ small.src{color:var(--mute);display:block;margin-top:14px;font-size:13px}
 </head>
 <body>
 <header>
-  <div><h1>نظام الرواتب</h1><div class="co" id="co">قاعدة البيانات: ملف Excel</div></div>
+  <div><h1>نظام الرواتب</h1><div class="co" id="co">قاعدة البيانات: ملف Excel</div><div class="pcr">إعداد المهندس أمير خفاجة · <span dir="ltr">0509437535</span></div></div>
   <span class="state" id="st">لا يوجد ملف مفتوح</span>
   <div class="grow"></div>
   <label class="m">بحث <input type="search" id="q" placeholder="اسم، رقم، مشروع أو شهر" autocomplete="off"></label>
@@ -105,6 +107,7 @@ small.src{color:var(--mute);display:block;margin-top:14px;font-size:13px}
 </header>
 <nav id="nav"></nav>
 <main id="main"><p class="sub">جاري التحميل…</p></main>
+<footer class="pcfoot">برنامج التحكم في المشاريع · نظام الرواتب · إعداد المهندس أمير خفاجة · <span dir="ltr">0509437535</span></footer>
 <div id="toast" class="toast" hidden></div>
 <script>window.PC_CLOUD={"url": "https://hvbnwdfknwdpjnovuxlb.supabase.co", "key": "sb_publishable_C9Kmp_ADJmMDoXMbhLT23A_ktqtykhg"};</script>
 <script>/* محرك نظام الرواتب: المخطط، الحسابات، قراءة وكتابة Excel */
@@ -1312,7 +1315,7 @@ small.src{color:var(--mute);display:block;margin-top:14px;font-size:13px}
     const css = '@page{size:A4 ' + (o.portrait ? 'portrait' : 'landscape') + ';margin:12mm}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#111;font-size:12px;margin:0}header{border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:14px 0 6px}.meta{font-size:11px;color:#444}table{border-collapse:collapse;width:100%;margin-bottom:8px}th{background:#e9edf1;text-align:right;padding:5px;border:1px solid #c9d1d8;-webkit-print-color-adjust:exact;print-color-adjust:exact}td{padding:4px 5px;border:1px solid #dde3e8}td.n,th.n{text-align:left;direction:ltr}tr.tot td{font-weight:700;background:#f1f3f5;-webkit-print-color-adjust:exact;print-color-adjust:exact}.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.kp div{border:1px solid #c9d1d8;padding:6px}.kp span{display:block;font-size:11px;color:#444}.kp b{font-size:14px;direction:ltr;display:block;text-align:left}.note{font-size:11px;color:#444}footer{margin-top:14px;font-size:10px;color:#555;border-top:1px solid #ccc;padding-top:4px}.r{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #dde3e8;padding:5px 0}.r.t{font-weight:700;border-top:2px solid #111;border-bottom:0}.msg{border:1px solid #c9d1d8;padding:6px 8px;margin:6px 0}.sub,small{color:#444;font-size:11px}h3{font-size:13px;margin:12px 0 6px}.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:36px}.sig div{border-top:1px solid #111;padding-top:4px;text-align:center}.fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}.fields div{border-bottom:1px solid #dde3e8;padding:4px 0}.fields span{color:#444;font-size:11px;display:block}';
     return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + e(o.title) + '</title><style>' + css + '</style></head><body><header><div><h1>' + e(o.company || '') + '</h1><div>' + e(o.title) + '</div></div><div class="meta">' + (o.filters || []).map(e).join('<br>') + '<br>أُعد في ' + e(o.at || stamp().slice(0, 16)) + (o.by ? ' · ' + e(o.by) : '') + '</div></header>' +
       (o.kpis ? '<div class="kp">' + o.kpis.map((k) => '<div><span>' + e(k[0]) + '</span><b>' + f(k[1]) + '</b></div>').join('') + '</div>' : '') + (o.tables || []).map(table).join('') + (o.html || '') +
-      '<footer>' + e(o.footer || 'تقرير داخلي من نظام الرواتب. الأرقام حسابية وليست استشارة قانونية.') + '</footer></body></html>';
+      '<footer>' + e(o.footer || 'تقرير داخلي من نظام الرواتب. الأرقام حسابية وليست استشارة قانونية.') + '<br>إعداد المهندس أمير خفاجة · 0509437535</footer></body></html>';
   }
 
   // إجمالي الرواتب الشهرية لكل مشروع: المشاريع صفوف والأشهر أعمدة، مع حالة كل شهر (معتمد / مسودة / معتمد جزئياً)
@@ -2630,6 +2633,7 @@ const PCC = window.PC_CLOUD || {};
 const CLOUD_ON = !!(PCC.url && PCC.key);
 const CB = (PCC.url || '').replace(/\/+$/, '');
 const BOOK = 'book.xlsx';
+let READONLY = false; // 01-01 أمير: المدقق المالي (وليد الحداد) يطّلع على ملف الرواتب الكامل من غير تعديل
 let CS = null, cloudState = CLOUD_ON ? 'loading' : 'off', cloudStamp = null, lastHist = 0, cloudErr = '', syncT = null, cloudMe = null;
 function cLoad() { try { CS = JSON.parse(localStorage.getItem('pc_sess') || 'null'); } catch (e) { CS = null; } }
 async function cTok() {
@@ -2673,6 +2677,7 @@ async function cloudPut(buf, force) {
 // الحفظ: نفس writeHandle الأصلية للملفات على الجهاز، ومع ملف الموقع بيرفع على المخزن الخاص
 async function writeHandle(h, quiet) {
   if (!h || h.kind !== 'cloud') return writeHandle0(h, quiet);
+  if (READONLY) { if (!quiet) toast('اطلاع فقط: لا يمكن حفظ تعديلات على ملف الرواتب.'); return false; }
   await xlReady; if (!XL) return false;
   saving = true; head();
   try {
@@ -2690,7 +2695,7 @@ async function writeHandle(h, quiet) {
   }
 }
 function persist() { if (CLOUD_ON) { try { localStorage.removeItem(LS); } catch (e) { /* */ } return; } persist0(); } // البيانات الحساسة ما تتخزنش في المتصفح
-function pickOpen() { if (CLOUD_ON) { $('#fIn').click(); return; } return pickOpen0(); }
+function pickOpen() { if (CLOUD_ON) { if (READONLY) { toast('اطلاع فقط: لا يمكن رفع ملف رواتب.'); return; } $('#fIn').click(); return; } return pickOpen0(); }
 function reopenLast() { if (CLOUD_ON) { cloudOpen(); return; } return reopenLast0(); }
 // كشف رواتب الشركة الشهري (ورقة «رواتب» بعمود تسلسل ... صافي المستحق): يتحول هنا في المتصفح لتحديث على قاعدة الرواتب الحالية.
 // المطابقة برقم الإقامة، ولو فاضي بالاسم. الجديد يتضاف، اللي مش في الكشف وموجود في ورقة الخروج النهائي يتعلم «منتهي»، والباقي شهر بدون راتب للمراجعة.
@@ -2842,9 +2847,10 @@ function bookConfirm(name, D, M, RV, hires) {
 async function cloudOpen() {
   cLoad(); if (!CS) { cloudState = 'nologin'; render(); return; }
   try {
-    const ok = await cFetch('/rest/v1/rpc/pc_payroll_book', { method: 'POST', json: {} });
+    let ok = await cFetch('/rest/v1/rpc/pc_payroll_book', { method: 'POST', json: {} });
+    READONLY = false; if (!ok) { try { READONLY = !!(await cFetch('/rest/v1/rpc/pc_payroll_audit', { method: 'POST', json: {} })); } catch (e) { READONLY = false; } if (READONLY) ok = true; }
     try { APPROVER = !!(await cFetch('/rest/v1/rpc/pc_payroll_approver', { method: 'POST', json: {} })); } catch (e) { APPROVER = false; }
-    if (!ok || (APPROVER && /[?&]approve=1/.test(location.search))) { if (APPROVER) { cloudState = 'approver'; await loadSubs(); } else cloudState = 'denied'; render(); return; }
+    if (!ok || (!READONLY && APPROVER && /[?&]approve=1/.test(location.search))) { if (APPROVER) { cloudState = 'approver'; await loadSubs(); } else cloudState = 'denied'; render(); return; }
     try { const m = await cFetch('/rest/v1/members?select=name&email=eq.' + encodeURIComponent(String(CS.email || '').toLowerCase())); cloudMe = m && m[0]; } catch (e) { cloudMe = null; }
     if (cloudMe && cloudMe.name) { WHO = cloudMe.name; const w = $('#who'); if (w) { w.value = WHO; w.readOnly = true; w.title = 'اسم المستخدم من حساب الموقع'; } }
     const stamp = await cInfo();
@@ -2854,8 +2860,9 @@ async function cloudOpen() {
     const blob = await r.blob();
     cloudStamp = stamp; cloudState = 'ready';
     await openFile0(new File([blob], 'قاعدة_بيانات_الرواتب_الرئيسية.xlsx'), CH);
+    if (READONLY) { document.body.classList.add('pc-ro'); if (!document.getElementById('pcRoBar')) { const b = document.createElement('div'); b.id = 'pcRoBar'; b.textContent = 'اطلاع فقط: ملف الرواتب معروض للمدقق المالي، ولا تُحفظ أي تعديلات على الموقع.'; b.style.cssText = 'background:#fff4e0;color:#7a4b00;border-bottom:1px solid #e9c27a;padding:8px 14px;font-weight:600;text-align:center'; document.body.prepend(b); const st2 = document.createElement('style'); st2.textContent = '.pc-ro #bSave,.pc-ro #fIn,.pc-ro label[for=fIn]{display:none!important}'; document.head.appendChild(st2); } }
     applySubs();
-    if (needMig) { fh = CH; toast('الملف على الموقع بإصدار قديم. جهزت الأوراق الجديدة، واضغط «حفظ على الموقع» لحفظها.'); }
+    if (needMig && !READONLY) { fh = CH; toast('الملف على الموقع بإصدار قديم. جهزت الأوراق الجديدة، واضغط «حفظ على الموقع» لحفظها.'); }
     head();
   } catch (e) { cloudState = 'error'; cloudErr = e.message || String(e); render(); }
 }
