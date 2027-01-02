@@ -752,7 +752,7 @@ function canWrite(key, code){ if(!curUser()) return true; const r=curRole(); con
   switch(r){ case 'مدير النظام': return true;
     case 'المدير الفني': return has(['techSeen','log']);
     case 'مدير المشروع': return code?canSee(code)&&!has(['projects','boq','activities','equipMoves','techSeen']):has(['materials','external','log']);
-    case 'مكتب فني': return code?canSee(code)&&has(['intCerts','intCertSum']):key==='log';
+    case 'مكتب فني': return code?canSee(code)&&has(['intCerts','intCertSum','dayActs','labor','equipLog','matLog','progress','expenses','lineLog','safety','photos','subWork','supplies','obstacles','monthCost']):key==='log';
     case 'مهندس تخطيط وتكاليف': return code?canSee(code)&&!has(['projects','boq','activities','ownerCerts','ownerCertSum','equipMoves','dayApprove','intCerts','intCertSum','techSeen']):has(['materials','external','log']);
     case 'مهندس الموقع': return code?canSee(code)&&(has(['dayActs','labor','equipLog','matLog','progress','expenses','lineLog','safety','photos','workOrders','subWork','supplies','obstacles','matRates','survey','equipment','external'])||(key==='dayApprove'&&tempApprove())):key==='log';
     case 'الإدارة المالية': return has(['ownerCerts','ownerCertSum','certs','expenses','costRep','subRates','supplies','materials','log']);
@@ -780,7 +780,7 @@ function render(){ setTimeout(dkAutoLive,0); document.body.style.overflow=''; co
   if(st.ui.project && !canSee(st.ui.project)) st.ui.project='';
   ({board:vBoard,portfolio:vBoard,dash:vCosts,projects:vProjects,daily:vDaily,lines:vLines,maps:vMaps,prices:vPrices,emps:vEmps,reports:vCosts,wo:vWO,subs:vSubs,issues:vIssues,moves:vMoves})[st.tab](m); lockPage(m); dayLock(m); issueBadge(); }
 // اليومية المعتمدة مقفولة على مهندس الموقع: التعديل بعد ما مدير المشروع يرفضها أو يعيد فتحها
-function dayLocked(code,d){ return !!curUser()&&curRole()==='مهندس الموقع'&&!!code&&!!d&&dayStatus(code,d)==='معتمد'; }
+function dayLocked(code,d){ return !!curUser()&&['مهندس الموقع','مكتب فني'].includes(curRole())&&!!code&&!!d&&dayStatus(code,d)==='معتمد'; }
 function dayLock(m){ if(st.tab!=='daily'||!dayLocked(st.ui.project,st.ui.date)) return; lockAll(m); const c=m.querySelector('#apCard'); if(c&&!c.querySelector('[data-daylock]')) c.insertAdjacentHTML('beforeend','<div class="warn" data-daylock="1">تقرير هذا اليوم معتمد، لذلك الإدخال مقفل حتى لا تتغير بيانات معتمدة. إذا احتاج تعديلًا، يرفضه مدير المشروع أو يعيد فتحه أولًا.</div>'); }
 // ---------- الدخول التجريبي والصلاحيات ----------
 function curUser(){ if(st.cloudMe) return st.cloudMe; if(!st.db||!st.loginAs) return null; return st.db.users.find(u=>str(u['اسم المستخدم'])===st.loginAs)||null; }
@@ -2012,14 +2012,22 @@ function bindWoImport(code){
 function mvKey(r){ return [str(r['كود المشروع']),toISO(r['التاريخ']),str(r['نوع الحركة']),str(r['كود المعدة'])].join('|'); }
 function bindMovesXl(code){
   const cols=SCHEMA.equipMoves.cols; const vis=()=>(st.db.equipMoves||[]).filter(r=>(!code||str(r['كود المشروع'])===code)&&canSee(str(r['كود المشروع'])));
-  const ex=document.getElementById('bMvExp'); if(ex) ex.onclick=()=>{ const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,styledSheet(cols,vis()),'حركة المعدات'); downloadWb(wb,'حركة_المعدات_'+(code||'كل_المشاريع')+'_'+today()+'.xlsx'); };
+  // 02-01-2027: الملف كان بيطلع فاضي لأن التنزيل كان بياخد سجل الحركة بس، والمعدات المسجلة (رصيد طريق الملك) في جدول المعدات ومالهاش حركة. دلوقتي بينزل المعدات الموجودة + الحركة، ولو مفيش بيانات بينزل نموذج.
+  const ex=document.getElementById('bMvExp'); if(ex) ex.onclick=()=>{ const wb=XLSX.utils.book_new(); const codes=code?[code]:(st.db.projects||[]).filter(p=>canSee(str(p['كود المشروع']))).map(p=>str(p['كود المشروع']));
+    const moved=new Set(vis().map(r=>str(r['كود المشروع'])));
+    const open=[]; codes.filter(c=>!moved.has(c)).forEach(c=>equipOnProject(c).filter(r=>r._open).forEach(r=>{ const o={}; cols.forEach(k=>o[k]=r[k]===undefined?'':r[k]); o['نوع الحركة']='إضافة'; o['التاريخ']=toISO(r['التاريخ'])||''; o['ملاحظات']='رصيد من جدول المعدات'+(r._note?' · '+r._note:''); open.push(o); }));
+    let rows=vis().concat(open); const tpl=!rows.length;
+    if(tpl) rows=[Object.assign(Object.fromEntries(cols.map(k=>[k,''])),{'كود المشروع':code||codes[0]||'','التاريخ':today(),'نوع الحركة':'إضافة','كود المعدة':'مثال-001','اسم المعدة':'حفار','النوع':'حفار','رقم اللوحة':'','ملكية / إيجار':'إيجار','المورد':'اسم المورد','نوع السعر':'شهري','السعر':15000,'ملاحظات':'سطر مثال: اكتب بدله بيانات المعدة. السطور اللي كود المعدة فيها يبدأ بكلمة «مثال» ما بتتسجلش.'})];
+    XLSX.utils.book_append_sheet(wb,styledSheet(cols,rows),'حركة المعدات');
+    const sum=moveSummary(codes); XLSX.utils.book_append_sheet(wb,styledSheet(['كود المشروع','اسم المشروع','عدد المعدات','معدات الشركة','معدات الإيجار','إجمالي الإيجار الشهري المسجل','معدات بدون إيجار شهري مسجل'],sum.rows.concat([{'كود المشروع':'الإجمالي','اسم المشروع':'','عدد المعدات':sum.t.n,'معدات الشركة':sum.t.own,'معدات الإيجار':sum.t.rent,'إجمالي الإيجار الشهري المسجل':sum.t.m,'معدات بدون إيجار شهري مسجل':sum.t.nom}])),'ملخص المشاريع');
+    downloadWb(wb,(tpl?'نموذج_':'')+'حركة_المعدات_'+(code||'كل_المشاريع')+'_'+today()+'.xlsx'); };
   const b=document.getElementById('bMvImp'), f=document.getElementById('fMvImp'), box=document.getElementById('mvImp'); if(!b||!f||!box) return;
   b.onclick=()=>{ f.value=''; f.click(); };
   f.onchange=async()=>{ const file=f.files[0]; if(!file) return;
     const T=xlFindTable(XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array',cellDates:true}),['كود المعدة','نوع الحركة'],/حركة/);
     if(!T){ box.innerHTML='<div class="warn">لم أجد في الملف جدولًا فيه عمودا «كود المعدة» و«نوع الحركة». نزّل الجدول من زر «تنزيل جدول الحركة» وعدّل عليه.</div>'; return; }
     const ci={}; T.hdr.forEach((h,i)=>{ if(cols.includes(h)&&ci[h]===undefined) ci[h]=i; }); const bad=[]; const rows=[];
-    T.rows.forEach((a,i)=>{ const g=c=>ci[c]===undefined?'':xlCell(a[ci[c]]); if(!str(g('كود المعدة'))&&!str(g('نوع الحركة'))) return; const r={}; cols.forEach(c=>r[c]=g(c)); r['التاريخ']=toISO(r['التاريخ']); r['السعر']=r['السعر']===''?'':num(r['السعر']); r['كود المعدة']=xlItem(r['كود المعدة']);
+    T.rows.forEach((a,i)=>{ const g=c=>ci[c]===undefined?'':xlCell(a[ci[c]]); if(!str(g('كود المعدة'))&&!str(g('نوع الحركة'))) return; if(/^مثال/.test(str(g('كود المعدة')))) return; const r={}; cols.forEach(c=>r[c]=g(c)); r['التاريخ']=toISO(r['التاريخ']); r['السعر']=r['السعر']===''?'':num(r['السعر']); r['كود المعدة']=xlItem(r['كود المعدة']);
       if(!str(r['كود المشروع'])&&code) r['كود المشروع']=code;
       const pc=str(r['كود المشروع']); if(!pc||!st.db.projects.some(p=>str(p['كود المشروع'])===pc)) bad.push('سطر '+(i+2)+': كود المشروع غير معروف «'+pc+'»'); else if(!canSee(pc)) bad.push('سطر '+(i+2)+': ليس لك صلاحية على '+pc);
       if(!['إضافة','سحب','نقل'].includes(str(r['نوع الحركة']))) bad.push('سطر '+(i+2)+': نوع الحركة لازم يكون إضافة أو سحب أو نقل');
@@ -2074,14 +2082,31 @@ function costSourcesCard(month,M){ const MC=(st.db.monthCost||[]).filter(r=>str(
     return '<tr><td><b>'+esc(c)+'</b> '+esc(str(p['اسم المشروع']).slice(0,40))+'</td><td class="n">'+cell(f,hasF)+'</td><td class="n">'+cell(d,d>0)+'</td><td class="n">'+cell(md,hasM)+'</td><td class="n">'+cell(mi,hasM)+'</td><td class="n"><b>'+cell(md+mi,hasM)+'</b></td><td class="n">'+cell(ms,hasM)+'</td></tr>'; }).join('');
   return '<div class="card"><h2>مصادر تكلفة الشهر</h2><p class="muted">كل مصدر في خانة مستقلة ولا تُجمع مع بعضها. لوحة المتابعة تعرض رقم الإدارة المالية فقط.</p><div class="tw"><table><thead><tr><th rowspan="2">المشروع</th><th>ملف التكلفة المجمع</th><th>التقارير اليومية</th><th colspan="4">ملف التكلفة الشهرية التفصيلي</th></tr><tr><th>المصدر: الإدارة المالية</th><th>المصدر: يوميات الموقع (العمالة والمعدات والمواد)</th><th>مباشر (بنود)</th><th>غير مباشر</th><th>الإجمالي</th><th>قيمة الأعمال في الملف</th></tr></thead><tbody>'+rows+
     '<tr class="tot"><td>الإجمالي</td>'+T.map(v=>'<td class="n">'+fmt(v)+'</td>').join('')+'</tr></tbody></table></div><p class="muted">«-» يعني أن المصدر غير مسجل لهذا المشروع في هذا الشهر.</p></div>'; }
+// 02-01-2027 أمير: «المهم ادخال البيانات من صلاحية المكتب الفني لكل مشروع». ملف الإنتاجية والتكلفة الشهري يرفعه المكتب الفني لمشروعه بنموذج الموقع.
+function monthFileCard(code){ const R=(st.db.monthCost||[]).filter(r=>str(r['كود المشروع'])===code); const M={}; R.forEach(r=>{ const k=str(r['الشهر']).slice(0,7); const o=M[k]=M[k]||{n:0,s:0}; o.n++; o.s+=num(r['قيمة الأعمال (البيع)']); });
+  const ks=Object.keys(M).sort().reverse();
+  return '<div class="card"><h2>ملف الإنتاجية والتكلفة الشهري</h2><p class="muted">ملف شهري مستقل للمقارنة، ولا يدخل في إجمالي المنفذ. إجمالي المنفذ يُحسب من التقارير اليومية.</p><div class="row noprint" style="margin-bottom:8px"><button class="btn" id="bMfTpl">تنزيل نموذج الملف الشهري</button><button class="btn primary" id="bMfImp">رفع الملف الشهري</button></div>'+
+    (ks.length?'<div class="tw"><table><thead><tr><th>الشهر</th><th>عدد السطور</th><th>قيمة الأعمال في الملف</th></tr></thead><tbody>'+ks.map(k=>'<tr><td>'+esc(k)+'</td><td class="n">'+M[k].n+'</td><td class="n">'+fmt(M[k].s)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="muted">لم يُرفع ملف شهري لهذا المشروع بعد.</div>')+'</div>'; }
+function bindMonthFile(code){ const t=document.getElementById('bMfTpl'), b=document.getElementById('bMfImp'); if(!t||!b) return;
+  const cols=SCHEMA.monthCost.cols;
+  t.onclick=()=>{ const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,styledSheet(cols,[Object.assign(Object.fromEntries(cols.map(c=>[c,''])),{'كود المشروع':code,'الشهر':today().slice(0,7),'النوع':'مباشر'})]),SCHEMA.monthCost.sheet); downloadWb(wb,'نموذج_الملف_الشهري_'+code+'.xlsx'); };
+  b.onclick=async()=>{ const p=await pickFile('imp'); if(!p) return; const wb=XLSX.read(new Uint8Array(await p.file.arrayBuffer()),{type:'array'});
+    const rows=sheetRows(wb,SCHEMA.monthCost.sheet)||sheetRows(wb,wb.SheetNames[0])||[];
+    const good=rows.map(r=>normRow(r,cols)).filter(r=>str(r['الشهر'])&&(str(r['رقم البند'])||str(r['البيان']))).map(r=>{ r['كود المشروع']=code; r['الشهر']=str(r['الشهر']).slice(0,7); return r; });
+    if(!good.length){ alert('لم يُعثر على سطور فيها الشهر ورقم البند أو البيان. استخدم نموذج الملف الشهري.'); return; }
+    const months=[...new Set(good.map(r=>r['الشهر']))].sort(); const old=st.db.monthCost.filter(r=>str(r['كود المشروع'])===code&&months.includes(str(r['الشهر']).slice(0,7)));
+    if(old.length&&!confirm('يوجد ملف مرفوع سابقًا لشهر '+months.join('، ')+' ('+old.length+' سطر). هل تريد استبداله بالملف الجديد؟')) return;
+    st.db.monthCost=st.db.monthCost.filter(r=>!old.includes(r)); st.db.monthCost.push(...good);
+    logAct('رفع الملف الشهري','ملف التكلفة الشهرية',code+' · '+months.join('، ')+': '+good.length+' سطر من '+p.file.name+(old.length?' (استبدال '+old.length+' سطر)':'')); setDirty(true); toast('تم رفع الملف الشهري: '+good.length+' سطر. اضغط حفظ.'); render(); }; }
 function vProjects(m){
   const code=st.ui.project;
   const mg=isHead()&&canWrite('boq',st.ui.project);
   let h=(mg?'':'<div class="card info">جدول الكميات والجدول الزمني وبيانات العقد تعدّلها الإدارة فقط، ويمكنك الاطلاع عليها.</div>')+'<div class="card"><h2>المشاريع</h2><p class="muted">أضف المشروع الجديد في سطر جديد. «أكواد الرواتب المرتبطة» إذا كان للمشروع أكثر من كود في ملف الرواتب.</p><div id="tP"></div></div>';
   h+='<div class="card"><h2>جدول الكميات</h2><div class="row noprint" style="margin-bottom:10px"><label class="f">المشروع<select id="bp">'+projectOptions(code)+'</select></label>'+(mg?'<button class="btn" id="bImpBoq">استيراد جدول كميات من Excel</button>':'')+'<button class="btn" id="bExpBoq">تصدير جدول الكميات</button><button class="btn" onclick="exportProjectCopy(st.ui.project)">تنزيل نسخة المشروع لـ OneDrive</button></div><div id="boqSum"></div>'+(code?'<details><summary><b>جدول الكميات للتعديل</b></summary><div id="tB"></div></details>':'<div id="tB"></div>')+'</div>'+boqStatusHtml(code,today());
   h+='<div class="card"><h2>ربط الجدول الزمني بالبنود</h2><div class="row noprint" style="margin-bottom:10px">'+(mg?'<button class="btn" id="bImpXer">استيراد الجدول الزمني (XER)</button>':'')+'</div><p class="muted">«بداية معدلة» و«نهاية معدلة» للخطة الزمنية المعدلة، وإذا كُتبتا فتُحسبان بدل المخططة. من ملف P6: كل نشاط والبند المرتبط به من موارد النشاط (كود المورد ينتهي برقم البند) والكمية المخططة. يستخدمه البرنامج لحساب المخطط حتى تاريخه لكل بند.</p><div id="actSum"></div><div id="tA"></div></div>';
+  if(code&&canWrite('monthCost',code)) h+=monthFileCard(code);
   const lim=!!(st.pay&&st.pay.limited)||curRole()==='مهندس الموقع';
-  m.innerHTML=h;
+  m.innerHTML=h; bindMonthFile(code);
   editTable(document.getElementById('tP'),'projects',null,{'الحالة':'جاري'},{locked:!mg,onChange:(r,c)=>{ if(c==='كود المشروع') pills(); }, rerender:()=>render()});
   const sel=document.getElementById('bp'); sel.onchange=()=>{ st.ui.project=sel.value; render(); };
   const items=st.db.boq.filter(b=>str(b['كود المشروع'])===code); const total=items.reduce((s,b)=>s+num(b['الكمية التعاقدية'])*num(b['سعر الوحدة']),0);
@@ -2359,19 +2384,27 @@ function equipOnProject(code){ const last={}; (st.db.equipMoves||[]).filter(r=>s
   const open=(st.db.equipment||[]).filter(e=>str(e['كود المشروع'])===code&&str(e['كود المعدة'])&&!moved.has(str(e['كود المعدة']))&&(!e['إلى تاريخ']||toISO(e['إلى تاريخ'])>=d))
     .map(e=>({'كود المشروع':code,'كود المعدة':str(e['كود المعدة']),'اسم المعدة':str(e['اسم المعدة']),'النوع':str(e['النوع']),'رقم اللوحة':str(e['رقم اللوحة']||''),'ملكية / إيجار':str(e['ملكية / إيجار']),'المورد':str(e['المورد']),'نوع السعر':str(e['نوع السعر']),'السعر':e['السعر'],'التاريخ':e['من تاريخ']||'','_open':true,'_note':str(e['ملاحظات'])}));
   return Object.values(last).filter(r=>str(r['نوع الحركة'])==='إضافة').concat(open); }
+const ETH_OWNERS=['شركة إثمار لوجيستيك','شركة إثمار للمقاولات'];
+function isCompanyEq(r){ const o=str(r['المورد']), k=str(r['ملكية / إيجار']); return /ملك/.test(k)||ETH_OWNERS.includes(o)||/إثمار|اثمار/.test(o); }
+function isMonthly(r){ return /شهر/.test(str(r['نوع السعر']))&&num(r['السعر'])>0; }
+function ownerList(){ const s=new Set(ETH_OWNERS); (st.db.equipMoves||[]).concat(st.db.equipment||[]).forEach(r=>{ const v=str(r['المورد']); if(v) s.add(v); }); return [...s]; }
+function moveSummary(codes){ const t={n:0,own:0,rent:0,m:0,nom:0}; const rows=codes.map(c=>{ const E=equipOnProject(c); const p=(st.db.projects||[]).find(x=>str(x['كود المشروع'])===c)||{};
+  const o={'كود المشروع':c,'اسم المشروع':str(p['اسم المشروع']),'عدد المعدات':E.length,'معدات الشركة':E.filter(isCompanyEq).length,'معدات الإيجار':E.filter(r=>!isCompanyEq(r)).length,'إجمالي الإيجار الشهري المسجل':Math.round(E.filter(isMonthly).reduce((a,r)=>a+num(r['السعر']),0)*100)/100,'معدات بدون إيجار شهري مسجل':E.filter(r=>!isMonthly(r)).length};
+  t.n+=o['عدد المعدات']; t.own+=o['معدات الشركة']; t.rent+=o['معدات الإيجار']; t.m+=o['إجمالي الإيجار الشهري المسجل']; t.nom+=o['معدات بدون إيجار شهري مسجل']; return o; }); t.m=Math.round(t.m*100)/100; return {rows,t}; }
 function vMoves(m){ const code=st.ui.project; const rw=canMoves(); const all=(st.db.equipMoves||[]);
   let h='<div class="card noprint"><div class="row"><label class="f">المشروع<select id="mvp">'+projectOptions(code,true)+'</select></label></div>'+
     '<div class="info">سجل دخول المعدات للمشاريع وخروجها منها، بالسعر والتفاصيل وكود المعدة ورقم اللوحة. المعدات الموجودة على المشروع الآن محسوبة من آخر حركة لكل معدة.</div>'+(rw?'<div class="row" style="margin-top:6px"><button class="btn" id="bMvExp">تنزيل جدول الحركة (Excel)</button><button class="btn primary" id="bMvImp">تحديث الحركة من ملف Excel</button><input type="file" id="fMvImp" accept=".xlsx,.xls" style="display:none"></div><div id="mvImp"></div>':'<div class="row" style="margin-top:6px"><button class="btn" id="bMvExp">تنزيل جدول الحركة (Excel)</button></div>')+'</div>';
   const codes=code?[code]:(st.db.projects||[]).filter(p=>canSee(str(p['كود المشروع']))).map(p=>str(p['كود المشروع']));
-  h+='<div class="card"><h2>المعدات الموجودة الآن</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>كود المعدة</th><th>اسم المعدة</th><th>النوع</th><th>رقم اللوحة</th><th>ملكية / إيجار</th><th>المورد</th><th>نوع السعر</th><th>السعر</th><th>من تاريخ</th></tr></thead><tbody>';
+  h+='<div class="card"><h2>المعدات الموجودة الآن</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>كود المعدة</th><th>اسم المعدة</th><th>النوع</th><th>رقم اللوحة</th><th>ملكية / إيجار</th><th>المالك / المورد</th><th>نوع السعر</th><th>السعر</th><th>من تاريخ</th></tr></thead><tbody>';
   let n=0; codes.forEach(c=>equipOnProject(c).forEach(r=>{ n++; h+='<tr><td>'+esc(c)+'</td><td>'+esc(str(r['كود المعدة']))+'</td><td>'+esc(str(r['اسم المعدة']))+'</td><td>'+esc(str(r['النوع']))+'</td><td>'+esc(str(r['رقم اللوحة']))+'</td><td>'+esc(str(r['ملكية / إيجار']))+'</td><td>'+esc(str(r['المورد']))+'</td><td>'+esc(str(r['نوع السعر']))+'</td><td class="n">'+(num(r['السعر'])?fmt(num(r['السعر']),2):'<span class="muted">غير مسجل</span>')+'</td><td>'+(toISO(r['التاريخ'])?esc(toISO(r['التاريخ'])):'-')+(r._open?' <span class="tag b" title="'+esc(r._note)+'">من جدول المعدات</span>':'')+'</td></tr>'; }));
-  const noEq=codes.filter(c=>!equipOnProject(c).length);
+  const noEq=codes.filter(c=>!equipOnProject(c).length); const SM=moveSummary(codes);
   if(!n) h+='<tr><td colspan="10" class="empty">لا توجد معدات مسجلة على '+(code?'هذا المشروع':'أي مشروع')+' في جدول المعدات ولا في سجل الحركة.</td></tr>';
-  h+='</tbody></table></div><div class="muted">عدد المعدات: '+n+'. المعدات المعلَّمة «من جدول المعدات» مسجلة على المشروع في صفحة الأسعار ومالهاش حركة بعد، وتختفي من هنا أول ما تتسجل لها حركة سحب أو نقل.</div>'+(noEq.length&&!code?'<div class="warn" style="margin-top:6px">مشاريع مالهاش أي معدات مسجلة: '+esc(noEq.join('، '))+'. سجّلها من «تسجيل حركة» أو ارفعها بملف Excel.</div>':'')+'</div>';
+  h+='</tbody></table></div><div class="info" style="margin-top:6px">عدد المعدات: <b>'+SM.t.n+'</b> (معدات الشركة '+SM.t.own+'، إيجار '+SM.t.rent+') · إجمالي الإيجار الشهري المسجل: <b>'+fmt(SM.t.m,2)+'</b> ريال'+(SM.t.nom?' · <span class="neg">'+SM.t.nom+' معدة بدون إيجار شهري مسجل (سعرها يومي أو بالساعة أو مقطوعية أو ملك أو غير مسجل)، فالإجمالي لا يشملها</span>':'')+'</div><div class="muted">المعدات المعلَّمة «من جدول المعدات» مسجلة على المشروع في صفحة الأسعار ومالهاش حركة بعد، وتختفي من هنا أول ما تتسجل لها حركة سحب أو نقل.</div>'+(noEq.length&&!code?'<div class="warn" style="margin-top:6px">مشاريع مالهاش أي معدات مسجلة: '+esc(noEq.join('، '))+'. سجّلها من «تسجيل حركة» أو ارفعها بملف Excel.</div>':'')+'</div>';
+  if(!code){ h+='<div class="card"><h2>ملخص المعدات لكل المشاريع</h2><div class="tw"><table><thead><tr><th>المشروع</th><th>عدد المعدات</th><th>معدات الشركة</th><th>معدات الإيجار</th><th>إجمالي الإيجار الشهري المسجل</th><th>بدون إيجار شهري مسجل</th></tr></thead><tbody>'+SM.rows.map(r=>'<tr><td><b>'+esc(r['كود المشروع'])+'</b> '+esc(r['اسم المشروع'].slice(0,40))+'</td><td class="n">'+r['عدد المعدات']+'</td><td class="n">'+r['معدات الشركة']+'</td><td class="n">'+r['معدات الإيجار']+'</td><td class="n">'+fmt(r['إجمالي الإيجار الشهري المسجل'],2)+'</td><td class="n">'+r['معدات بدون إيجار شهري مسجل']+'</td></tr>').join('')+'<tr class="tot"><td>الإجمالي</td><td class="n">'+SM.t.n+'</td><td class="n">'+SM.t.own+'</td><td class="n">'+SM.t.rent+'</td><td class="n">'+fmt(SM.t.m,2)+'</td><td class="n">'+SM.t.nom+'</td></tr></tbody></table></div><p class="muted">«معدات الشركة» = ملكية «ملك» أو مالكها شركة إثمار لوجيستيك أو شركة إثمار للمقاولات. الإيجار الشهري المسجل يشمل المعدات المسجل سعرها شهريًا فقط.</p></div>'; }
   if(rw&&code){ h+='<div class="card noprint"><h3 style="margin-top:0">تسجيل حركة على '+esc(code)+'</h3><div class="row">'+
     '<label class="f">التاريخ<input type="date" id="mvD" value="'+today()+'"></label><label class="f">نوع الحركة<select id="mvT"><option>إضافة</option><option>سحب</option><option>نقل</option></select></label>'+
     '<label class="f">كود المعدة<input id="mvC" list="lMvEq"></label><label class="f">اسم المعدة<input id="mvN"></label><label class="f">النوع<input id="mvK" placeholder="حفار، قلاب، ..."></label><label class="f">رقم اللوحة<input id="mvL"></label>'+
-    '<label class="f">ملكية / إيجار<select id="mvO"><option>إيجار</option><option>ملك</option></select></label><label class="f">المورد<input id="mvS"></label>'+
+    '<label class="f">مالك المعدة / المورد<input id="mvS" list="lMvOwn" placeholder="اختر من القائمة أو اكتب اسمًا جديدًا"></label><label class="f">ملكية / إيجار<select id="mvO"><option>إيجار</option><option>ملك</option></select></label>'+datalist('lMvOwn',ownerList().map(o=>[o,'']))+
     '<label class="f">نوع السعر<select id="mvPT"><option>يومي</option><option>شهري</option><option>بالساعة</option><option>مقطوعية</option></select></label><label class="f">السعر<input type="number" step="any" id="mvP"></label>'+
     '<label class="f">من / إلى مشروع<select id="mvX"><option value=""></option>'+projectOptions('')+'</select></label><label class="f">ملاحظات<input id="mvR"></label>'+
     '<button class="btn primary" id="mvAdd">إضافة الحركة</button></div>'+datalist('lMvEq',(st.db.equipment||[]).map(e=>[str(e['كود المعدة']),str(e['اسم المعدة'])]))+'<div class="muted">في «نقل» بتتسجل حركة سحب من هذا المشروع وحركة إضافة على المشروع المختار.</div></div>'; }
@@ -2379,10 +2412,12 @@ function vMoves(m){ const code=st.ui.project; const rw=canMoves(); const all=(st
   h+='<div class="card"><h2>سجل الحركة</h2><div class="tw"><table class="flt"><thead><tr><th>التاريخ</th><th data-f>المشروع</th><th data-f>الحركة</th><th>كود المعدة</th><th>اسم المعدة</th><th>رقم اللوحة</th><th>نوع السعر</th><th>السعر</th><th>من / إلى</th><th>ملاحظات</th><th>أدخلها</th>'+(rw?'<th></th>':'')+'</tr></thead><tbody>';
   rows.forEach(r=>{ const i=all.indexOf(r); h+='<tr><td>'+esc(toISO(r['التاريخ']))+'</td><td>'+esc(str(r['كود المشروع']))+'</td><td>'+esc(str(r['نوع الحركة']))+'</td><td>'+esc(str(r['كود المعدة']))+'</td><td>'+esc(str(r['اسم المعدة']))+'</td><td>'+esc(str(r['رقم اللوحة']))+'</td><td>'+esc(str(r['نوع السعر']))+'</td><td class="n">'+fmt(num(r['السعر']),2)+'</td><td>'+esc(str(r['من / إلى مشروع']))+'</td><td>'+esc(str(r['ملاحظات']))+'</td><td>'+esc(str(r['أدخلها']))+'</td>'+(rw?'<td><button class="btn" data-mvdel="'+i+'">حذف</button></td>':'')+'</tr>'; });
   if(!rows.length) h+='<tr><td colspan="12" class="empty">لا توجد حركات بعد.</td></tr>';
-  h+='</tbody></table></div></div>'; m.innerHTML=h;
+  h+='</tbody></table></div>'+(rw&&rows.length?'<details class="noprint" id="mvEdD" style="margin-top:8px"><summary class="btn">تعديل سطور الحركة</summary><div id="tMvEd"></div></details>':'')+'</div>'; m.innerHTML=h;
   document.getElementById('mvp').onchange=e=>{ st.ui.project=e.target.value; render(); }; bindMovesXl(code); tableFilters(m);
+  const ed=document.getElementById('mvEdD'); if(ed) ed.addEventListener('toggle',()=>{ if(ed.open) editTable(document.getElementById('tMvEd'),'equipMoves',r=>(!code||str(r['كود المشروع'])===code)&&canSee(str(r['كود المشروع'])),{'كود المشروع':code||''},{onChange:(r,c)=>logAct('تعديل','حركة المعدات',str(r['كود المشروع'])+' '+str(r['كود المعدة'])+' · '+c)}); });
   const mc=document.getElementById('mvC'); if(mc) mc.onchange=()=>{ const e=(st.db.equipment||[]).find(x=>str(x['كود المعدة'])===mc.value.trim()); if(!e) return; const set=(id,v)=>{ const el=document.getElementById(id); if(el&&!el.value&&v!=null&&v!=='') el.value=v; };
     set('mvN',str(e['اسم المعدة'])); set('mvK',str(e['النوع'])); set('mvS',str(e['المورد'])); set('mvP',num(e['السعر'])||''); const o=document.getElementById('mvO'); if(o&&str(e['ملكية / إيجار'])) o.value=/ملك/.test(str(e['ملكية / إيجار']))?'ملك':'إيجار'; const pt=document.getElementById('mvPT'); if(pt&&str(e['نوع السعر'])) [...pt.options].forEach(op=>{ if(str(e['نوع السعر']).includes(op.value)) pt.value=op.value; }); };
+  const ms=document.getElementById('mvS'); if(ms) ms.onchange=()=>{ const o=document.getElementById('mvO'); if(o&&(ETH_OWNERS.includes(ms.value.trim())||/إثمار|اثمار/.test(ms.value))) o.value='ملك'; };
   const add=document.getElementById('mvAdd'); if(add) add.onclick=()=>{ const g=id=>document.getElementById(id).value.trim(); const t=g('mvT'), x=g('mvX');
     if(!g('mvC')){ alert('اكتب كود المعدة.'); return; } if(t==='نقل'&&(!x||x===code)){ alert('اختار المشروع اللي المعدة رايحة له.'); return; }
     const base={'التاريخ':g('mvD'),'كود المعدة':g('mvC'),'اسم المعدة':g('mvN'),'النوع':g('mvK'),'رقم اللوحة':g('mvL'),'ملكية / إيجار':g('mvO'),'المورد':g('mvS'),'نوع السعر':g('mvPT'),'السعر':num(g('mvP'))||'','ملاحظات':g('mvR'),'أدخلها':st.user||''};
@@ -2805,7 +2840,7 @@ async function importDaily(){
   let dup=0; const sig=(r,cols)=>JSON.stringify(cols.filter(c=>c!=='أدخلها').map(c=>String(r[c]===undefined?'':r[c])));
   ['dayActs','labor','equipLog','matLog','progress','expenses','lineLog','safety','photos'].forEach(k=>{ const rows=sheetRows(wb,SCHEMA[k].sheet); if(!rows) return; const cols=SCHEMA[k].cols; const have=new Set(st.db[k].map(r=>sig(r,cols)));
     const good=rows.map(r=>normRow(r,cols)).filter(r=>r['التاريخ']&&r['كود المشروع']&&canSee(str(r['كود المشروع']))).filter(r=>{ const s2=sig(r,cols); if(have.has(s2)){ dup++; return false; } have.add(s2); return true; });
-    good.forEach(r=>{ if(!r['أدخلها']) r['أدخلها']=st.user||p.file.name; }); st.db[k].push(...good); n+=good.length; if(good.length) parts.push(SCHEMA[k].sheet+' '+good.length); });
+    good.forEach(r=>{ if(!r['أدخلها']||(curUser()&&curRole()!=='مدير النظام')) r['أدخلها']=st.user||p.file.name; }); st.db[k].push(...good); n+=good.length; if(good.length) parts.push(SCHEMA[k].sheet+' '+good.length); });
   if(!n){ alert(dup?'كل سطور هذا الملف مسجلة سابقًا ('+dup+' سطر)، ومفيش جديد.':'لم يُعثر على سطور تحتوي على تاريخ وكود مشروع في أوراق اليومية.'); return; }
   if(dup) parts.push('واتجاهل '+dup+' سطر مسجل سابقًا');
   logAct('استيراد يومية','اليوميات',p.file.name+': '+parts.join('، ')); setDirty(true); toast('أُضيف '+n+' سطر: '+parts.join('، ')); render();
