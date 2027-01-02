@@ -264,8 +264,9 @@ function activityHtml(a,i){
     ${childSection(a,i,'equipment','المعدات','إضافة معدة')}
     ${childSection(a,i,'labor','العمالة','إضافة عامل / مجموعة')}
     <div class="child"><h3>صور النشاط (${a.photos.length})</h3>
-      <div class="grid2"><button class="add" data-photo="${i}" type="button">تصوير / اختيار صور</button><select data-photo-time="${i}"><option>أثناء العمل</option><option>أول اليوم</option><option>آخر اليوم</option></select></div>
+      <div class="grid2"><button class="add" data-photo="${i}" data-src="cam" type="button">📷 تصوير</button><button class="add" data-photo="${i}" data-src="gal" type="button">🖼️ من معرض الصور</button></div><label class="f" style="margin-top:8px">توقيت الصور</label><select data-photo-time="${i}"><option>أثناء العمل</option><option>أول اليوم</option><option>آخر اليوم</option></select><p class="hint" style="margin:6px 0 0">يمكن إرفاق صور محفوظة مسبقًا على الموبايل، وتُسجل الصور على تاريخ الأعمال المختار أعلى الصفحة.</p>
       <input class="hidden" type="file" accept="image/*" capture="environment" multiple data-photo-input="${i}">
+      <input class="hidden" type="file" accept="image/*" multiple data-photo-input="${i}" data-gal="1">
       <div class="photos">${a.photos.map((p,pi)=>photoHtml(p,i,pi)).join('')}</div>
     </div>
   </div>`;
@@ -392,7 +393,7 @@ function bindEvents(locked){
   document.querySelectorAll('[data-remove-child]').forEach(b=>b.onclick=()=>{const a=model.activities[+b.dataset.ai];markDeleted(a[b.dataset.removeChild][+b.dataset.ri]);a[b.dataset.removeChild].splice(+b.dataset.ri,1);saveDraft();render()});
   document.querySelectorAll('[data-add-simple]').forEach(b=>b.onclick=()=>{addSimple(b.dataset.addSimple);saveDraft();render()});
   document.querySelectorAll('[data-remove-simple]').forEach(b=>b.onclick=()=>{markDeleted(model[b.dataset.removeSimple][+b.dataset.ri]);model[b.dataset.removeSimple].splice(+b.dataset.ri,1);saveDraft();render()});
-  document.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>document.querySelector(`[data-photo-input="${b.dataset.photo}"]`).click());
+  document.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>document.querySelector(`[data-photo-input="${b.dataset.photo}"]`+(b.dataset.src==='gal'?'[data-gal]':':not([data-gal])')).click());
   document.querySelectorAll('[data-photo-input]').forEach(inp=>inp.onchange=()=>handlePhotos(+inp.dataset.photoInput,[...inp.files]));
   document.querySelectorAll('[data-remove-photo]').forEach(b=>b.onclick=async()=>{
     const a=model.activities[+b.dataset.ai],p=a.photos[+b.dataset.removePhoto],path=str(p.data['اسم الملف']);
