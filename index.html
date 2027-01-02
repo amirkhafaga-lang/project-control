@@ -456,6 +456,8 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       } else if (rt) warnings.push(`المعدة ${code}: نوع سعر غير معروف (${rt})`);
     });
     Object.keys(eqDay).forEach(k => { const code = k.split('|')[0]; if (!ix.equip[code]) warnings.push(`${k.split('|')[2]}: كود معدة غير معرف (${code})`); });
+    // 3ب) إيجار المعدات من سجل الحركة (يحسبه البرنامج لكل يوم ويمرره هنا): غير مباشر على المشروع
+    (opts.extraEquip || []).forEach(x => { if (x && inRange(x.date) && want(x.project) && x.amount) day(x.project, x.date).equipIdle += x.amount; });
     // 4) المواد
     (db.matLog || []).forEach(r => {
       const d = toISO(r['التاريخ']); if (!inRange(d)) return; const p = str(r['كود المشروع']); if (!want(p)) return;
@@ -2086,7 +2088,7 @@ function costSourcesCard(month,M){ const MC=(st.db.monthCost||[]).filter(r=>str(
   const S=(A,c,f)=>A.filter(r=>str(r['كود المشروع'])===c&&(!f||f(r))).reduce((t,r)=>t+num(r['المبلغ']),0); const cell=(v,has)=>has?fmt(v):'<span class="muted">-</span>';
   let T=[0,0,0,0,0,0,0,0];
   const rows=codes.map(c=>{ const p=st.db.projects.find(x=>str(x['كود المشروع'])===c)||{}; const hasF=CR.some(r=>str(r['كود المشروع'])===c), hasM=MC.some(r=>str(r['كود المشروع'])===c);
-    const f=S(CR,c), d=(M[c]||{}).total||0, rr=RRm?(RRm[c]?RRm[c].total:0):0, md=S(MC,c,r=>str(r['النوع'])==='مباشر'), mi=S(MC,c,r=>str(r['النوع'])!=='مباشر'), ms=MC.filter(r=>str(r['كود المشروع'])===c).reduce((t,r)=>t+num(r['قيمة الأعمال (البيع)']),0);
+    const f=S(CR,c), dt=(M[c]||{}).total||0, rr=RRm?(RRm[c]?RRm[c].total:0):0, d=Math.max(0,dt-rr), md=S(MC,c,r=>str(r['النوع'])==='مباشر'), mi=S(MC,c,r=>str(r['النوع'])!=='مباشر'), ms=MC.filter(r=>str(r['كود المشروع'])===c).reduce((t,r)=>t+num(r['قيمة الأعمال (البيع)']),0);
     T[0]+=f; T[1]+=d; T[2]+=rr; T[3]+=d+rr; T[4]+=md; T[5]+=mi; T[6]+=md+mi; T[7]+=ms;
     return '<tr><td><b>'+esc(c)+'</b> '+esc(str(p['اسم المشروع']).slice(0,40))+'</td><td class="n">'+cell(f,hasF)+'</td><td class="n">'+cell(d,d>0)+'</td><td class="n">'+cell(rr,rr>0)+'</td><td class="n"><b>'+cell(d+rr,d+rr>0)+'</b></td><td class="n">'+cell(md,hasM)+'</td><td class="n">'+cell(mi,hasM)+'</td><td class="n"><b>'+cell(md+mi,hasM)+'</b></td><td class="n">'+cell(ms,hasM)+'</td></tr>'; }).join('');
   return '<div class="card"><h2>مصادر تكلفة الشهر</h2><p class="muted">كل مصدر في خانة مستقلة ولا تُجمع مع بعضها. لوحة المتابعة تعرض رقم الإدارة المالية فقط.</p><div class="tw"><table><thead><tr><th rowspan="2">المشروع</th><th>ملف التكلفة المجمع</th><th colspan="3">المصدر: يوميات الموقع</th><th colspan="4">ملف التكلفة الشهرية التفصيلي</th></tr><tr><th>المصدر: الإدارة المالية</th><th>التقارير اليومية (العمالة والمعدات والمواد)</th><th>إيجار المعدات من سجل الحركة</th><th>إجمالي يوميات الموقع</th><th>مباشر (بنود)</th><th>غير مباشر</th><th>الإجمالي</th><th>قيمة الأعمال في الملف</th></tr></thead><tbody>'+rows+
@@ -2415,16 +2417,31 @@ function rentRegister(ym){ if(!ym||ym<RR_START) return null;
   const eqCodes=new Set((st.db.equipment||[]).map(e=>str(e['كود المعدة'])).filter(Boolean));
   const n=rrDays(ym); const dts=[]; for(let i=1;i<=n;i++) dts.push(ym+'-'+String(i).padStart(2,'0'));
   const by={}; (st.db.equipMoves||[]).forEach((r,i)=>{ const c=str(r['كود المعدة']), d=toISO(r['التاريخ']); if(!c||!d||eqCodes.has(c)) return; (by[c]=by[c]||[]).push({r,d,i,t:str(r['نوع الحركة']),p:str(r['كود المشروع'])}); });
-  const P={}; const add=(p,c,row,days,amt)=>{ const o=P[p]=P[p]||{}; const x=o[c]=o[c]||{code:c,days:0,amount:0,row:null,rates:new Set()}; x.days+=days; x.amount+=amt; x.row=row; if(isMonthly(row)) x.rates.add(num(row['السعر'])); };
+  const P={}; const DY={}; const dy=(p,d,a)=>{ if(a) DY[p+'|'+d]=(DY[p+'|'+d]||0)+a; }; const add=(p,c,row,days,amt)=>{ const o=P[p]=P[p]||{}; const x=o[c]=o[c]||{code:c,days:0,amount:0,row:null,rates:new Set()}; x.days+=days; x.amount+=amt; x.row=row; if(isMonthly(row)) x.rates.add(num(row['السعر'])); };
   Object.keys(by).forEach(c=>{ const ev=by[c].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.t==='سحب'&&b.t!=='سحب'?-1:b.t==='سحب'&&a.t!=='سحب'?1:a.i-b.i));
     let loc=null,row=null,k=0; const step=e=>{ if(e.t==='إضافة'){ loc=e.p; row=e.r; } else if(e.t==='سحب'){ if(loc===e.p){ loc=null; row=null; } } };
-    if(ym===RR_START){ ev.filter(e=>e.d<=RR_START.replace(/-12$/,'-11')+'-30').forEach(step); if(loc) add(loc,c,row,n,isMonthly(row)?num(row['السعر']):0); return; }
-    const seg=[]; dts.forEach(d=>{ while(k<ev.length&&ev[k].d<=d){ step(ev[k]); k++; } if(loc) seg.push([loc,row]); });
+    if(ym===RR_START){ ev.filter(e=>e.d<=RR_START.replace(/-12$/,'-11')+'-30').forEach(step); if(loc){ add(loc,c,row,n,isMonthly(row)?num(row['السعر']):0); if(isMonthly(row)) dts.forEach(d=>dy(loc,d,num(row['السعر'])/n)); } return; }
+    const seg=[]; dts.forEach(d=>{ while(k<ev.length&&ev[k].d<=d){ step(ev[k]); k++; } if(loc){ seg.push([loc,row]); if(isMonthly(row)) dy(loc,d,num(row['السعر'])/n); } });
     seg.forEach(([l,rw])=>add(l,c,rw,1,isMonthly(rw)?num(rw['السعر'])/n:0)); });
   const out={}; Object.keys(P).forEach(p=>{ const L=Object.values(P[p]).map(x=>({code:x.code,name:str(x.row['اسم المعدة']),kind:str(x.row['النوع']),plate:str(x.row['رقم اللوحة']),owner:str(x.row['المورد']),own:str(x.row['ملكية / إيجار']),rt:str(x.row['نوع السعر']),rate:num(x.row['السعر']),days:x.days,amount:Math.round(x.amount*100)/100,monthly:x.rates.size>0,multi:x.rates.size>1}));
     const mon=L.filter(x=>x.monthly), oth=L.filter(x=>!x.monthly&&x.rate>0), miss=L.filter(x=>!x.monthly&&!(x.rate>0));
     out[p]={mon,oth,miss,total:Math.round(mon.reduce((a,x)=>a+x.amount,0)*100)/100,n:L.length}; });
-  return out; }
+  Object.defineProperty(out,'_daily',{value:DY,enumerable:false}); return out; }
+// 02-01-2027 أمير «أضيفه»: إيجار السجل يدخل في حساب تكلفة الموقع نفسه، فيظهر في «تكلفة الشهر» وصفحات المشاريع وكل مكان يعرض تكلفة الموقع. رقم الإدارة المالية منفصل ولا يتغير.
+function rrExtraEquip(from,to){ const out=[]; if(!from||!to) return out; try{ rrDailyHire(from,to).forEach(x=>{ if(x.fromMove&&!x.pending&&x.price) out.push({project:x.project,date:x.date,amount:x.price}); }); }catch(e){} let ym=(from<RR_START+'-01'?RR_START:from.slice(0,7)); const last=to.slice(0,7); let guard=0;
+  while(ym<=last&&guard++<240){ const R=rentRegister(ym); if(R&&R._daily) Object.entries(R._daily).forEach(([k,a])=>{ const i=k.indexOf('|'); const p=k.slice(0,i), d=k.slice(i+1); if(d>=from&&d<=to) out.push({project:p,date:d,amount:a}); });
+    const [y,m]=ym.split('-').map(Number); ym=m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0'); } return out; }
+{ const _cc=E.computeCosts; E.computeCosts=function(c,o){ o=o||{}; if(!o.extraEquip&&!o.noRent){ try{ o=Object.assign({},o,{extraEquip:rrExtraEquip(o.from,o.to)}); }catch(e){} } return _cc(c,o); }; }
+
+// 02-01-2027 أمير: «المعدات اليومية اللي بيتم تسجيلها على ملف اليومية تسمع في الحركة برده في التقارير، كام معدة يومية بتاريخ اليوم».
+// سطور «إيجار يومي» في اليومية: تُحسب مرة واحدة فقط. المعتمد يُحسب بسعره في اليومية، أو بسعر جدول المعدات، أو بالسعر اليومي المسجل لنفس كود المعدة في سجل الحركة.
+// اليوم اللي لسه بانتظار اعتماد مدير المشروع يظهر في السجل ولا يُحسب، والسطر اللي مالوش سعر يظهر «بدون سعر» ولا يُحسب.
+function rrMovePrice(code,p,d){ if(!code) return 0; let best=null; (st.db.equipMoves||[]).forEach(r=>{ if(str(r['كود المعدة'])!==code||str(r['كود المشروع'])!==p||str(r['نوع الحركة'])!=='إضافة') return; const x=toISO(r['التاريخ']); if(!x||x>d) return; if(/يوم/.test(str(r['نوع السعر']))&&num(r['السعر'])>0&&(!best||x>=best.d)) best={d:x,p:num(r['السعر'])}; }); return best?best.p:0; }
+function rrDailyHire(from,to){ const eq={}; (st.db.equipment||[]).forEach(q=>eq[str(q['كود المعدة'])]=q); const out=[];
+  (st.db.equipLog||[]).forEach(r=>{ if(str(r['نوع التشغيل'])!=='إيجار يومي') return; const d=toISO(r['التاريخ']); if(!d||d<from||d>to) return; const p=str(r['كود المشروع']), c=str(r['كود المعدة']);
+    const own=num(r['السعر اليومي']); const q=eq[c]; const sheet=(q&&str(q['نوع السعر'])==='يومي')?num(q['السعر']):0; const mv=(!own&&!sheet)?rrMovePrice(c,p,d):0; const price=own||sheet||mv;
+    out.push({project:p,date:d,code:c,name:str(r['اسم المعدة'])||(q?str(q['اسم المعدة']):''),hours:num(r['ساعات التشغيل']),price,src:own?'اليومية':sheet?'جدول المعدات':mv?'سجل الحركة':'',pending:rowPending(r),fromMove:!!mv}); });
+  return out.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.project<b.project?-1:1); }
 function rrTotal(ym,code){ const R=rentRegister(ym); return R&&R[code]?R[code].total:0; }
 function rentRegCard(code){ const ym=st.ui.rrMonth||today().slice(0,7); const R=rentRegister(ym);
   const codes=code?[code]:(st.db.projects||[]).filter(p=>canSee(str(p['كود المشروع']))).map(p=>str(p['كود المشروع']));
@@ -2440,6 +2457,14 @@ function rentRegCard(code){ const ym=st.ui.rrMonth||today().slice(0,7); const R=
   codes.forEach(c=>{ const x=R[c]; if(!x||!x.n) return; const row=(y,amt)=>'<tr><td>'+esc(y.code)+'</td><td>'+esc(y.name)+'</td><td>'+esc(y.owner||'غير محدد')+'</td><td>'+esc(y.rt||'-')+'</td><td class="n">'+(y.rate?fmt(y.rate,2):'<span class="muted">غير مسجل</span>')+'</td><td class="n">'+y.days+'</td><td class="n">'+amt+'</td></tr>';
     h+='<details style="margin-top:8px"><summary><b>'+esc(c)+'</b> · '+x.n+' معدة · إيجار الشهر '+fmt(x.total,2)+'</summary><div class="tw"><table><thead><tr><th>كود المعدة</th><th>اسم المعدة</th><th>المالك / المورد</th><th>نوع السعر</th><th>السعر</th><th>أيام على المشروع</th><th>إيجار الشهر</th></tr></thead><tbody>'+
       x.mon.map(y=>row(y,fmt(y.amount,2)+(y.multi?' <span class="tag b">تغير السعر خلال الشهر</span>':''))).join('')+x.oth.map(y=>row(y,'<span class="muted">خارج الإجمالي</span>')).join('')+x.miss.map(y=>row(y,'<span class="neg">بدون سعر</span>')).join('')+'</tbody></table></div></details>'; });
+  { const [yy,mm]=ym.split('-'); const DH=rrDailyHire(ym+'-01',ym+'-'+String(rrDays(ym)).padStart(2,'0')).filter(x=>codes.includes(x.project));
+    const ok=DH.filter(x=>!x.pending&&x.price), pend=DH.filter(x=>x.pending), np=DH.filter(x=>!x.pending&&!x.price); const amt=ok.reduce((a,x)=>a+x.price,0);
+    h+='<h3 style="margin-top:14px">المعدات اليومية من التقارير اليومية</h3>';
+    if(!DH.length) h+='<div class="muted">لا توجد معدات مسجلة «إيجار يومي» في التقارير اليومية لهذا الشهر.</div>';
+    else { const byD={}; DH.forEach(x=>{ const k=x.project+'|'+x.date; const o=byD[k]=byD[k]||{p:x.project,d:x.date,n:0,a:0,pe:0}; o.n++; if(!x.pending&&x.price) o.a+=x.price; if(x.pending) o.pe++; });
+      h+='<div class="info">'+DH.length+' سطر إيجار يومي: المحتسب '+ok.length+' بقيمة <b>'+fmt(amt,2)+'</b>'+(pend.length?' · '+pend.length+' بانتظار اعتماد مدير المشروع (لا يُحسب حتى الاعتماد)':'')+(np.length?' · <span class="neg">'+np.length+' بدون سعر</span>':'')+'. هذه التكلفة داخلة في «التقارير اليومية» وليست ضمن إيجار السجل الشهري، فلا تُحسب مرتين.</div>';
+      h+='<div class="tw"><table><thead><tr><th>التاريخ</th><th>المشروع</th><th>عدد المعدات اليومية</th><th>المحتسب</th><th>بانتظار الاعتماد</th></tr></thead><tbody>'+Object.values(byD).map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.p)+'</td><td class="n">'+o.n+'</td><td class="n">'+fmt(o.a,2)+'</td><td class="n">'+(o.pe||'-')+'</td></tr>').join('')+'</tbody></table></div>';
+      h+='<details style="margin-top:6px"><summary>تفاصيل سطور الإيجار اليومي</summary><div class="tw"><table><thead><tr><th>التاريخ</th><th>المشروع</th><th>كود المعدة</th><th>اسم المعدة</th><th>الساعات</th><th>السعر اليومي</th><th>مصدر السعر</th><th>الحالة</th></tr></thead><tbody>'+DH.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.project)+'</td><td>'+esc(x.code||'-')+'</td><td>'+esc(x.name)+'</td><td class="n">'+fmt(x.hours)+'</td><td class="n">'+(x.price?fmt(x.price,2):'<span class="neg">بدون سعر</span>')+'</td><td>'+esc(x.src||'-')+'</td><td>'+(x.pending?'بانتظار الاعتماد':x.price?'محتسب':'غير محتسب')+'</td></tr>').join('')+'</tbody></table></div></details>'; } }
   const eqOn=(st.db.equipment||[]).filter(e=>codes.includes(str(e['كود المشروع']))&&str(e['كود المعدة']));
   if(eqOn.length) h+='<p class="muted">'+eqOn.length+' معدة مسجلة في جدول المعدات (صفحة الأسعار) تكلفتها محسوبة من اليوميات، لذلك لا تدخل في هذا السجل حتى لا تُحسب مرتين.</p>';
   if(T.miss) h+='<div class="warn">'+T.miss+' معدة بدون سعر، فلا يدخل لها إيجار. سجّل سعرها من «تعديل» في «المعدات الموجودة الآن».</div>';
@@ -2450,7 +2475,8 @@ function bindRentReg(code){ const mi=document.getElementById('rrM'); if(mi) mi.o
     codes.forEach(c=>{ const x=R[c]; if(!x) return; S1.push({'الشهر':ym,'كود المشروع':c,'اسم المشروع':projName(c),'عدد المعدات':x.n,'بإيجار شهري':x.mon.length,'إيجار الشهر':x.total,'سعر يومي أو بالنقلة':x.oth.length,'بدون سعر':x.miss.length});
       [['mon','داخل الإجمالي'],['oth','خارج الإجمالي (سعر يومي أو بالنقلة)'],['miss','بدون سعر']].forEach(([k,lb])=>x[k].forEach(y=>S2.push({'الشهر':ym,'كود المشروع':c,'كود المعدة':y.code,'اسم المعدة':y.name,'النوع':y.kind,'رقم اللوحة':y.plate,'المالك / المورد':y.owner,'ملكية / إيجار':y.own,'نوع السعر':y.rt,'السعر':y.rate||'','أيام على المشروع':y.days,'إيجار الشهر':k==='mon'?y.amount:'','الحالة':lb}))); });
     S1.push({'الشهر':'','كود المشروع':'الإجمالي','اسم المشروع':'','عدد المعدات':S1.reduce((a,r)=>a+r['عدد المعدات'],0),'بإيجار شهري':S1.reduce((a,r)=>a+r['بإيجار شهري'],0),'إيجار الشهر':Math.round(S1.reduce((a,r)=>a+r['إيجار الشهر'],0)*100)/100,'سعر يومي أو بالنقلة':S1.reduce((a,r)=>a+r['سعر يومي أو بالنقلة'],0),'بدون سعر':S1.reduce((a,r)=>a+r['بدون سعر'],0)});
-    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,styledSheet(C1,S1),'ملخص المشاريع'); XLSX.utils.book_append_sheet(wb,styledSheet(C2,S2),'تفاصيل المعدات'); downloadWb(wb,'سجل_إيجار_المعدات_'+ym+'_'+(code||'كل_المشاريع')+'.xlsx'); }; }
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,styledSheet(C1,S1),'ملخص المشاريع'); XLSX.utils.book_append_sheet(wb,styledSheet(C2,S2),'تفاصيل المعدات');
+    { const C3=['التاريخ','كود المشروع','كود المعدة','اسم المعدة','الساعات','السعر اليومي','مصدر السعر','الحالة']; const S3=rrDailyHire(ym+'-01',ym+'-'+String(rrDays(ym)).padStart(2,'0')).filter(x=>codes.includes(x.project)).map(x=>({'التاريخ':x.date,'كود المشروع':x.project,'كود المعدة':x.code,'اسم المعدة':x.name,'الساعات':x.hours,'السعر اليومي':x.price||'','مصدر السعر':x.src,'الحالة':x.pending?'بانتظار الاعتماد':x.price?'محتسب':'غير محتسب (بدون سعر)'})); XLSX.utils.book_append_sheet(wb,styledSheet(C3,S3),'المعدات اليومية'); } downloadWb(wb,'سجل_إيجار_المعدات_'+ym+'_'+(code||'كل_المشاريع')+'.xlsx'); }; }
 const MV_FIELDS=[['كود المشروع','المشروع'],['التاريخ','التاريخ'],['كود المعدة','كود المعدة'],['اسم المعدة','اسم المعدة'],['النوع','النوع'],['رقم اللوحة','رقم اللوحة'],['المورد','مالك المعدة / المورد'],['ملكية / إيجار','ملكية / إيجار'],['نوع السعر','نوع السعر'],['السعر','السعر'],['ملاحظات','ملاحظات']];
 async function mvSaveNow(msg){ setDirty(true); if(typeof window.saveCloud==='function'){ await window.saveCloud(); toast(msg); } else { render(); toast(msg+' اضغط «حفظ» لحفظ الملف.'); } }
 function mvAllCodes(){ const s=new Set(); (st.db.projects||[]).forEach(p=>equipOnProject(str(p['كود المشروع'])).forEach(r=>s.add(str(r['كود المعدة'])))); return s; }
